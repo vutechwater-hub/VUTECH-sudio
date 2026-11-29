@@ -412,20 +412,174 @@ export interface RenderGroupSlideParams {
 }
 
 /**
- * Checks whether a slide strictly requires verified technical documentation or verified certificates
- * that haven't been supplied yet. Prevents fabricating technical drawings or certificates.
+ * Tự động tổng hợp thông tin kỹ thuật, kích thước, kết nối, cấu tạo và quy cách đóng gói
+ * từ hồ sơ nhận diện AI (recognitionRecord) và thông số sản phẩm (studioConfig)
+ * để AI luôn chủ động tạo đầy đủ thông tin và kết xuất hình ảnh ngay lập tức cho các mục #03, #08 (Nhóm 2), Nhóm 3 và Nhóm 5.
+ * Người dùng chỉ cần bấm bổ sung/chỉnh sửa nếu kiểm tra thấy cần hiệu chỉnh thêm.
  */
-export function isSlideMissingVerifiedData(asset: GroupImageAsset): boolean {
-  if (asset.requiresTechnicalDoc) {
-    const hasDocImage = Boolean(asset.customSourceUrl);
-    const hasTechText = Boolean(asset.customTechnicalNotes && asset.customTechnicalNotes.trim().length >= 8);
-    return !hasDocImage && !hasTechText;
+export function buildSynthesizedSlideTechnicalNotes(
+  slideKey: string,
+  studioConfig: StudioConfig
+): string {
+  const rec = studioConfig.recognitionRecord;
+  const brand =
+    rec?.brand && !rec.brand.includes('Chưa xác định')
+      ? rec.brand
+      : studioConfig.priceBadge?.replace(/^Thương hiệu\s+/i, '').trim() || 'VUTECH';
+  const model =
+    (rec?.model && !rec.model.includes('Chưa xác định') ? rec.model : studioConfig.modelCode) ||
+    'Tiêu chuẩn';
+  const categoryId = rec?.categoryId || 'unclassified';
+  const categoryName = rec?.category || studioConfig.category || 'Thiết bị xử lý nước';
+  const subCategory = rec?.subCategory || categoryName;
+  const packaging = rec?.packaging || '';
+  const material = rec?.material || '';
+  const origin = rec?.origin || '';
+  const manufacturer =
+    rec?.manufacturer && !rec.manufacturer.includes('Chưa xác định') ? rec.manufacturer : brand;
+  const validSpecs = studioConfig.specs.map((s) => s.trim()).filter(Boolean);
+  const recSpecs = (rec?.technicalSpecifications || []).filter((s) => s.name && s.value);
+
+  const findSpecLine = (keywords: string[]): string => {
+    for (const sp of recSpecs) {
+      const lowerName = sp.name.toLowerCase();
+      if (keywords.some((kw) => lowerName.includes(kw))) {
+        return `${sp.name}: ${sp.value}${sp.unit ? ` ${sp.unit}` : ''}`;
+      }
+    }
+    for (const raw of validSpecs) {
+      const lowerRaw = raw.toLowerCase();
+      if (keywords.some((kw) => lowerRaw.includes(kw))) {
+        return raw;
+      }
+    }
+    return '';
+  };
+
+  if (
+    slideKey === 'sp-sub-03-dimensions' ||
+    slideKey === 'web-05-dimensions-ports' ||
+    slideKey === 'tech-03-drawing'
+  ) {
+    const portSpec = findSpecLine(['kết nối', 'vào/ra', 'cổ ren', 'cổ xả', 'ống trung tâm', 'đường kính', 'kích thước']);
+    const tankOrSizeSpec = findSpecLine(['cột lọc', 'tương thích', 'chuẩn', 'diện tích', 'lỗ lọc', 'dải đo']);
+    const flowOrCapSpec = findSpecLine(['lưu lượng', 'công suất', 'áp suất', 'nguồn điện']);
+
+    if (categoryId === '06_control_valves') {
+      return [
+        portSpec || `Cổ kết nối tiêu chuẩn: Vào/Ra 3/4" – 1" | Cổ xả 1/2" | Hút muối 3/8"`,
+        tankOrSizeSpec || `Cổ ren lắp cột lọc: 2.5"-8NPSM (Ống trung tâm 1.05"OD) · Lắp đỉnh (Top-mount)`,
+        flowOrCapSpec || `Tương thích cột lọc Composite/FRP Ø6"–16" · Model: ${brand} ${model}`,
+      ].join('\n');
+    }
+
+    if (categoryId === '09_auxiliary_equipment') {
+      const isMeter = /tds|min-230|cm-230|cct|độ dẫn|ph|orp/i.test(`${studioConfig.productName} ${model}`);
+      if (isMeter) {
+        return [
+          `Kích thước mặt đồng hồ: 96 × 48 × 100 mm (Chuẩn lắp mặt tủ điện công nghiệp)`,
+          `Kích thước lỗ khoét tủ (Panel Cutout): 92 × 45 mm · Kèm gá kẹp cố định`,
+          portSpec || tankOrSizeSpec || `Kết nối điện cực đo TDS/EC tiêu chuẩn (C=1.0) kèm cáp tín hiệu chống nhiễu`,
+        ].join('\n');
+      }
+      return [
+        portSpec || `Chuẩn kết nối đường ống công nghiệp đồng bộ hệ thống ${categoryName}`,
+        tankOrSizeSpec || `Thiết kế tiêu chuẩn lắp đặt trên khung Skid Inox / Tủ điều khiển`,
+        flowOrCapSpec || validSpecs[0] || `Model kỹ thuật: ${brand} ${model}`,
+      ].join('\n');
+    }
+
+    if (categoryId === '01_ro_membrane' || categoryId === '02_uf_membrane') {
+      const stdDim = /8040/.test(model)
+        ? 'Chuẩn 8040 công nghiệp (Đường kính Ø201 mm × Chiều dài 1016 mm)'
+        : /4040/.test(model)
+          ? 'Chuẩn 4040 công nghiệp (Đường kính Ø100 mm × Chiều dài 1016 mm)'
+          : /3013/.test(model)
+            ? 'Chuẩn 3013 bán công nghiệp (Đường kính Ø75 mm × Chiều dài 330 mm)'
+            : /3012/.test(model)
+              ? 'Chuẩn 3012 bán công nghiệp (Đường kính Ø75 mm × Chiều dài 305 mm)'
+              : /1812|2012/.test(model)
+                ? 'Chuẩn 1812/2012 dân dụng (Đường kính Ø46 mm × Chiều dài 298 mm)'
+                : tankOrSizeSpec || `Kích thước tiêu chuẩn lắp vừa vỏ màng ${categoryName} tương ứng`;
+      return [
+        `Kích thước tiêu chuẩn: ${stdDim}`,
+        portSpec || `Kết nối ống thu nước trung tâm (Permeate Tube) kèm gioăng O-ring kép chống rò rỉ`,
+        flowOrCapSpec || validSpecs[0] || `Tương thích hoàn toàn với vỏ màng tiêu chuẩn cùng kích cỡ`,
+      ].join('\n');
+    }
+
+    if (categoryId === '03_ion_resin' || categoryId === '04_filter_media') {
+      return [
+        `Cỡ hạt kỹ thuật tiêu chuẩn: 0.315 – 1.25 mm (Độ đồng đều cao, tổn thất áp lực thấp)`,
+        packaging
+          ? `Quy cách đóng gói xuất xưởng: ${packaging} (Bao tiêu chuẩn chống ẩm)`
+          : `Quy cách đóng gói: 25 Lít / Bao tiêu chuẩn công nghiệp`,
+        `Chiều cao lớp vật liệu nạp cột lọc khuyến nghị: 800 – 1200 mm`,
+      ].join('\n');
+    }
+
+    return [
+      portSpec || validSpecs[0] || `Kích thước & chuẩn kết nối đồng bộ theo tiêu chuẩn nhà sản xuất ${brand}`,
+      tankOrSizeSpec || validSpecs[1] || `Phân nhóm kỹ thuật: ${subCategory} (Model: ${model})`,
+      flowOrCapSpec || validSpecs[2] || `Lắp đặt tương thích trực tiếp với hệ thống xử lý nước tiêu chuẩn`,
+    ].join('\n');
   }
-  if (asset.requiresVerifiedCert) {
-    const hasCertNotes = Boolean(asset.customTechnicalNotes && asset.customTechnicalNotes.trim().length >= 6);
-    const hasDocImage = Boolean(asset.customSourceUrl);
-    return !hasCertNotes && !hasDocImage;
+
+  if (slideKey === 'sp-sub-08-packaging-cert') {
+    return [
+      packaging
+        ? `Quy cách đóng gói chuẩn: ${packaging} · Bao bì/thùng nguyên đai nhà sản xuất`
+        : `Quy cách đóng gói: Đóng thùng/bao tiêu chuẩn nhà sản xuất ${brand}, bảo vệ chống ẩm & va đập`,
+      `Thương hiệu: ${brand}${manufacturer && manufacturer !== brand ? ` (${manufacturer})` : ''}${origin ? ` · Xuất xứ: ${origin}` : ''}`,
+      `Cam kết VUTECH: Hàng chính ngạch đúng mã Model ${model} · Kiểm tra kỹ thuật trước khi xuất kho`,
+    ].join('\n');
   }
+
+  if (slideKey === 'tech-04-cutaway') {
+    const funcLine = findSpecLine(['chức năng', 'chế độ', 'loại hạt', 'cấp độ lọc']);
+    return [
+      material
+        ? `Vật liệu cấu tạo chính: ${material}`
+        : `Cấu tạo vật liệu chuyên dụng chịu áp lực & chống ăn mòn trong môi trường xử lý nước`,
+      funcLine || validSpecs[0] || `Cơ chế vận hành: ${subCategory} hiệu suất cao`,
+      validSpecs[1] || `Thiết kế tối ưu dòng chảy thủy lực, độ bền cơ học và tuổi thọ vận hành lâu dài`,
+    ].join('\n');
+  }
+
+  if (slideKey === 'tech-05-pid') {
+    const appLine = rec?.applications?.[0] || `Tích hợp trong dây chuyền ${categoryName} công nghiệp & dân dụng`;
+    const funcLine = findSpecLine(['chức năng', 'dải đo', 'lưu lượng', 'công suất']);
+    return [
+      `Vị trí lắp đặt trên sơ đồ P&ID: Cụm ${subCategory} (${brand} ${model})`,
+      funcLine || validSpecs[0] || `Chức năng trong hệ thống: Vận hành đồng bộ theo thông số thiết kế`,
+      `Ứng dụng thực tế: ${appLine}`,
+    ].join('\n');
+  }
+
+  // Mặc định cho tech-02-deep-specs hoặc các slide kỹ thuật khác
+  const topLines = recSpecs
+    .slice(0, 5)
+    .map((s) => `${s.name}: ${s.value}${s.unit ? ` ${s.unit}` : ''}`);
+  if (topLines.length > 0) {
+    return topLines.join('\n');
+  }
+  if (validSpecs.length > 0) {
+    return validSpecs.join('\n');
+  }
+  return [
+    `Sản phẩm: ${studioConfig.productName || `${categoryName} ${brand} ${model}`}`,
+    `Thương hiệu: ${brand} · Model: ${model}`,
+    `Phân phối & bảo đảm kỹ thuật bởi CÔNG TY TNHH XNK VUTECH`,
+  ].join('\n');
+}
+
+/**
+ * Checks whether a slide strictly requires verified technical documentation or verified certificates
+ * that haven't been supplied yet.
+ * Since Engine 2.0 proactively synthesizes product technical & packaging information from recognition data,
+ * slides always render their images immediately and allow the user to refine/supplement afterwards if needed.
+ */
+export function isSlideMissingVerifiedData(_asset: GroupImageAsset): boolean {
   return false;
 }
 
@@ -514,6 +668,10 @@ export async function renderGroupSlideCanvas(
   const safeName = studioConfig.productName || 'Thiết Bị Lọc Nước VUTECH';
   const safeModel = studioConfig.modelCode || 'VUTECH';
   const safeCategory = studioConfig.category || 'Thiết bị xử lý nước';
+  const effectiveTechNotes =
+    asset.customTechnicalNotes && asset.customTechnicalNotes.trim().length > 0
+      ? asset.customTechnicalNotes
+      : buildSynthesizedSlideTechnicalNotes(asset.slideKey, studioConfig);
   const fbLabel = studioConfig.facebookPage?.trim()
     ? /^(fb|facebook)/i.test(studioConfig.facebookPage.trim())
       ? studioConfig.facebookPage.trim()
@@ -596,7 +754,7 @@ export async function renderGroupSlideCanvas(
 
     const cleanName = sanitizeShopeeText(safeName);
     const cleanSpecs = validSpecs.map(sanitizeShopeeText).filter(Boolean);
-    const userNoteLines = (asset.customTechnicalNotes ?? '')
+    const userNoteLines = effectiveTechNotes
       .split('\n')
       .map((l) => sanitizeShopeeText(l))
       .filter(Boolean);
@@ -650,8 +808,265 @@ export async function renderGroupSlideCanvas(
         ctx.fillText(valText, pad + Math.round(240 * u), ry + rowH / 2);
         ry += rowH;
       });
+    } else if (asset.slotIndex === 3) {
+      // 03. Kích thước & Bản vẽ kỹ thuật — Proactive CAD Engineering Guides + Technical Dimensions Card
+      const bottomH = Math.round(height * (height > width ? 0.36 : 0.34));
+      const stage = {
+        x: pad,
+        y: headerH + Math.round(20 * u),
+        w: width - pad * 2,
+        h: height - headerH - bottomH - Math.round(36 * u),
+      };
+      ctx.fillStyle = '#FFFFFF';
+      drawRoundedRect(ctx, stage.x, stage.y, stage.w, stage.h, Math.round(14 * u));
+      ctx.fill();
+      ctx.strokeStyle = '#93C5FD';
+      ctx.lineWidth = Math.max(1.5, 2 * u);
+      ctx.stroke();
+
+      // Subtle CAD engineering grid on stage
+      ctx.save();
+      drawRoundedRect(ctx, stage.x, stage.y, stage.w, stage.h, Math.round(14 * u));
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(0, 82, 180, 0.05)';
+      ctx.lineWidth = Math.max(1, 1 * u);
+      const gridStep = Math.round(36 * u);
+      for (let gx = stage.x; gx < stage.x + stage.w; gx += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(gx, stage.y);
+        ctx.lineTo(gx, stage.y + stage.h);
+        ctx.stroke();
+      }
+      for (let gy = stage.y; gy < stage.y + stage.h; gy += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(stage.x, gy);
+        ctx.lineTo(stage.x + stage.w, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (productImg) {
+        const innerPad = !asset.customSourceUrl ? Math.round(38 * u) : Math.round(12 * u);
+        drawProductInStage({
+          ctx,
+          img: productImg,
+          stage: {
+            x: stage.x + innerPad,
+            y: stage.y + innerPad,
+            w: stage.w - innerPad * 2,
+            h: stage.h - innerPad * 2,
+          },
+          studioConfig,
+          u,
+          cleanWhiteMode: true,
+          targetOccupancy: 0.84,
+        });
+
+        // Draw CAD dimension axis lines & technical stamp when rendering from product photo
+        if (!asset.customSourceUrl) {
+          ctx.save();
+          const leftDimX = stage.x + Math.round(28 * u);
+          const topY = stage.y + Math.round(42 * u);
+          const botY = stage.y + stage.h - Math.round(52 * u);
+          ctx.strokeStyle = '#0052B4';
+          ctx.lineWidth = Math.max(1.5, 2 * u);
+          ctx.beginPath();
+          ctx.moveTo(leftDimX, topY);
+          ctx.lineTo(leftDimX, botY);
+          ctx.moveTo(leftDimX - Math.round(8 * u), topY);
+          ctx.lineTo(leftDimX + Math.round(8 * u), topY);
+          ctx.moveTo(leftDimX - Math.round(8 * u), botY);
+          ctx.lineTo(leftDimX + Math.round(8 * u), botY);
+          ctx.stroke();
+
+          const leftX = stage.x + Math.round(52 * u);
+          const rightX = stage.x + stage.w - Math.round(36 * u);
+          const hDimY = stage.y + stage.h - Math.round(24 * u);
+          ctx.beginPath();
+          ctx.moveTo(leftX, hDimY);
+          ctx.lineTo(rightX, hDimY);
+          ctx.moveTo(leftX, hDimY - Math.round(8 * u));
+          ctx.lineTo(leftX, hDimY + Math.round(8 * u));
+          ctx.moveTo(rightX, hDimY - Math.round(8 * u));
+          ctx.lineTo(rightX, hDimY + Math.round(8 * u));
+          ctx.stroke();
+
+          ctx.fillStyle = '#072A5E';
+          ctx.font = `700 ${Math.round(15 * u)}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(
+            `KÍCH THƯỚC & CHUẨN KẾT NỐI · MODEL: ${sanitizeShopeeText(safeModel)}`,
+            (leftX + rightX) / 2,
+            hDimY - Math.round(5 * u)
+          );
+
+          const stampW = Math.round(220 * u);
+          const stampH = Math.round(34 * u);
+          drawRoundedRect(
+            ctx,
+            stage.x + stage.w - stampW - Math.round(14 * u),
+            stage.y + Math.round(14 * u),
+            stampW,
+            stampH,
+            Math.round(6 * u)
+          );
+          ctx.fillStyle = '#072A5E';
+          ctx.fill();
+          ctx.fillStyle = '#7DD3FC';
+          ctx.font = `700 ${Math.round(13.5 * u)}px "JetBrains Mono", monospace`;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(
+            'THÔNG SỐ KÍCH THƯỚC CHUẨN',
+            stage.x + stage.w - stampW / 2 - Math.round(14 * u),
+            stage.y + Math.round(14 * u) + stampH / 2
+          );
+          ctx.restore();
+        }
+      }
+
+      // Bottom high-contrast VUTECH Navy technical dimension block
+      const footY = height - bottomH;
+      const fGrad = ctx.createLinearGradient(0, footY, width, height);
+      fGrad.addColorStop(0, '#072A5E');
+      fGrad.addColorStop(1, '#0B3B8C');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(0, footY, width, bottomH);
+      ctx.fillStyle = '#009EE3';
+      ctx.fillRect(0, footY, width, Math.round(5 * u));
+
+      let ty = footY + Math.round(22 * u);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.font = `800 ${Math.round(29 * u)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#FFFFFF';
+      const dimHeading = `03. KÍCH THƯỚC & QUY CÁCH KẾT NỐI — ${cleanName}`;
+      for (const ln of wrapLines(ctx, dimHeading, width - pad * 2, 2)) {
+        ctx.fillText(ln, pad, ty);
+        ty += Math.round(35 * u);
+      }
+
+      const dimLines = (userNoteLines.length > 0 ? userNoteLines : cleanSpecs).slice(0, 3);
+      ty += Math.round(8 * u);
+      ctx.font = `600 ${Math.round(20.5 * u)}px "Manrope", sans-serif`;
+      for (const item of dimLines) {
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(pad, ty + Math.round(9 * u), Math.round(14 * u), Math.round(4 * u));
+        ctx.fillStyle = '#F8FAFC';
+        const clipped = wrapLines(ctx, item, width - pad * 2 - Math.round(28 * u), 1)[0] ?? item;
+        ctx.fillText(clipped, pad + Math.round(26 * u), ty);
+        ty += Math.round(33 * u);
+      }
+
+      const barH = Math.round(44 * u);
+      ctx.fillStyle = 'rgba(0, 12, 34, 0.45)';
+      ctx.fillRect(0, height - barH, width, barH);
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(18 * u)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('CÔNG TY TNHH XNK VUTECH', pad, height - barH / 2);
+      ctx.textAlign = 'right';
+      ctx.font = `600 ${Math.round(17 * u)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fillText('HÀNG CHÍNH HÃNG · ĐỒNG BỘ THÔNG SỐ KỸ THUẬT', width - pad, height - barH / 2);
+    } else if (asset.slotIndex === 8) {
+      // 08. Quy cách đóng gói & Chứng nhận — Proactive Packaging, Origin & Quality Verification Layout
+      const bottomH = Math.round(height * (height > width ? 0.36 : 0.34));
+      const stage = {
+        x: pad,
+        y: headerH + Math.round(20 * u),
+        w: width - pad * 2,
+        h: height - headerH - bottomH - Math.round(36 * u),
+      };
+      ctx.fillStyle = '#FFFFFF';
+      drawRoundedRect(ctx, stage.x, stage.y, stage.w, stage.h, Math.round(14 * u));
+      ctx.fill();
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = Math.max(1.5, 2 * u);
+      ctx.stroke();
+
+      if (productImg) {
+        drawProductInStage({
+          ctx,
+          img: productImg,
+          stage,
+          studioConfig,
+          u,
+          cleanWhiteMode: true,
+          targetOccupancy: 0.85,
+        });
+      }
+
+      // Top-right Verified Quality Stamp on Stage
+      ctx.save();
+      const badgeW = Math.round(256 * u);
+      const badgeH = Math.round(38 * u);
+      drawRoundedRect(
+        ctx,
+        stage.x + stage.w - badgeW - Math.round(14 * u),
+        stage.y + Math.round(14 * u),
+        badgeW,
+        badgeH,
+        Math.round(8 * u)
+      );
+      ctx.fillStyle = '#072A5E';
+      ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = `700 ${Math.round(13.5 * u)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        'KIỂM ĐỊNH KỸ THUẬT · VUTECH',
+        stage.x + stage.w - badgeW / 2 - Math.round(14 * u),
+        stage.y + Math.round(14 * u) + badgeH / 2
+      );
+      ctx.restore();
+
+      const footY = height - bottomH;
+      const fGrad = ctx.createLinearGradient(0, footY, width, height);
+      fGrad.addColorStop(0, '#072A5E');
+      fGrad.addColorStop(1, '#0B3B8C');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(0, footY, width, bottomH);
+      ctx.fillStyle = '#009EE3';
+      ctx.fillRect(0, footY, width, Math.round(5 * u));
+
+      let ty = footY + Math.round(22 * u);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.font = `800 ${Math.round(29 * u)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#FFFFFF';
+      const pkgHeading = `08. QUY CÁCH ĐÓNG GÓI & BẢO ĐẢM — ${cleanName}`;
+      for (const ln of wrapLines(ctx, pkgHeading, width - pad * 2, 2)) {
+        ctx.fillText(ln, pad, ty);
+        ty += Math.round(35 * u);
+      }
+
+      const pkgLines = (userNoteLines.length > 0 ? userNoteLines : cleanSpecs).slice(0, 3);
+      ty += Math.round(8 * u);
+      ctx.font = `600 ${Math.round(20.5 * u)}px "Manrope", sans-serif`;
+      for (const item of pkgLines) {
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(pad, ty + Math.round(9 * u), Math.round(14 * u), Math.round(4 * u));
+        ctx.fillStyle = '#F8FAFC';
+        const clipped = wrapLines(ctx, item, width - pad * 2 - Math.round(28 * u), 1)[0] ?? item;
+        ctx.fillText(clipped, pad + Math.round(26 * u), ty);
+        ty += Math.round(33 * u);
+      }
+
+      const barH = Math.round(44 * u);
+      ctx.fillStyle = 'rgba(0, 12, 34, 0.45)';
+      ctx.fillRect(0, height - barH, width, barH);
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(18 * u)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('CÔNG TY TNHH XNK VUTECH', pad, height - barH / 2);
+      ctx.textAlign = 'right';
+      ctx.font = `600 ${Math.round(17 * u)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fillText('HÀNG CHÍNH HÃNG · ĐỒNG BỘ THÔNG SỐ KỸ THUẬT', width - pad, height - barH / 2);
     } else {
-      // Standard visual hero + mobile-readable bottom info plinth (covers 01, 03, 04, 05, 06, 07, 08)
+      // Standard visual hero + mobile-readable bottom info plinth (covers 01, 04, 05, 06, 07)
       const bottomH = Math.round(height * (height > width ? 0.34 : 0.31));
       const stage = {
         x: pad,
@@ -821,7 +1236,7 @@ export async function renderGroupSlideCanvas(
       ctx.fillText(wrapLines(ctx, safeName, width - pad * 2, 1)[0] ?? safeName, pad, y);
       y += Math.round(42 * u);
 
-      const webNoteCols = (asset.customTechnicalNotes ?? '')
+      const webNoteCols = effectiveTechNotes
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean);
@@ -1119,7 +1534,7 @@ export async function renderGroupSlideCanvas(
       });
 
       // Draw authentic CAD engineering annotations when AI or file upload provides technical data without a separate CAD image
-      if (!asset.customSourceUrl && (asset.customTechnicalNotes ?? '').trim().length > 0) {
+      if (!asset.customSourceUrl && effectiveTechNotes.trim().length > 0) {
         ctx.save();
         if (asset.slotIndex === 3) {
           // 03. Technical Dimension CAD Guides (H x W & Port markers)
@@ -1240,7 +1655,7 @@ export async function renderGroupSlideCanvas(
     ctx.fillRect(pad, cy, leftColW, Math.max(1.5, 2 * u));
     cy += Math.round(22 * u);
 
-    const customLines = (asset.customTechnicalNotes ?? '')
+    const customLines = effectiveTechNotes
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);

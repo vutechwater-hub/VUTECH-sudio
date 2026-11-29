@@ -378,19 +378,16 @@ export default {
 ${
   isMultiAngle
     ? `Người dùng đang cung cấp ${parts.length} ảnh góc chụp khác nhau của CÙNG MỘT SẢN PHẨM (mặt trước, mặt sau, tem nhãn, bao bì). Hãy hợp nhất toàn bộ chữ đọc được và thông số từ tất cả các ảnh. Nếu có thông tin mâu thuẫn giữa các ảnh, hãy ghi tên trường đó vào mảng conflictingFields.`
-    : 'Hãy quan sát trực tiếp ảnh gốc của sản phẩm và tem nhãn/bao bì.'
+    : 'Hãy quan sát trực tiếp ảnh gốc của sản phẩm, tem nhãn, màn hình LED, bảng thông số song ngữ và CHỦ ĐỘNG TRA CỨU TRỰC TUYẾN thông tin kỹ thuật của sản phẩm.'
 }
 
 QUY TẮC BẮT BUỘC (TUYỆT ĐỐI TUÂN THỦ):
-1. ĐỌC CHỮ TRÊN TEM NHÃN / BAO BÌ TRƯỚC (OCR):
-   - Trích xuất NGUYÊN VĂN toàn bộ các dòng chữ, thương hiệu, mã hiệu, quy cách đọc được trên bao bì/tem nhãn vào mảng "visibleText" (ví dụ: ["EXTREPURE", "001X7(C100)", "STRONG ACID CATION EXCHANGE RESIN", "25 LITERS"]).
-2. KHÔNG BỊA ĐẶT THƯƠNG HIỆU HOẶC MODEL:
-   - Nếu trên bao bì/tem nhãn ghi thương hiệu nhà sản xuất (ví dụ: EXTREPURE, FROTEC, RUNMO, RUNXIN, PUROLITE, DUPONT, FILMTEC, TORAY, HYDRANAUTICS, VONTRON, HONSUN, HUAMO, PENTAIR, CANATURE, CNP, GRUNDFOS, SEKO, CANPURE, IONPURE...), BẮT BUỘC giữ đúng thương hiệu đó trong trường "brand".
-   - TUYỆT ĐỐI KHÔNG tự ý gắn "VUTECH" làm "brand" hoặc thay thế thương hiệu gốc trên bao bì bằng VUTECH.
-   - TUYỆT ĐỐI KHÔNG tự sinh mã giả như "VT-01", "VT-02", "VT-03", "VT-xxxx".
-   - Trường "rawModel" giữ nguyên văn mã in trên bao bì (ví dụ: "001X7(C100)"). Trường "model" chuẩn hóa ký hiệu (ví dụ: "001×7 (C100)", "1812-75 GPD", "XLPFT-8040", "F63B1", "KXA-200").
-   - Nếu trên ảnh hoàn toàn không đọc được thương hiệu, trả về brand = "Chưa xác định thương hiệu" và fieldConfidence.brand = 0.35.
-   - Nếu trên ảnh hoàn toàn không đọc được mã model, trả về model = "Chưa xác định model", rawModel = "" và fieldConfidence.model = 0.35.
+1. ĐỌC CHỮ TRÊN TEM NHÃN / BAO BÌ / MÀN HÌNH LED / BẢNG THÔNG SỐ TRƯỚC (OCR ĐA NGÔN NGỮ ANH - TRUNG - VIỆT):
+   - Trích xuất NGUYÊN VĂN toàn bộ các dòng chữ, thương hiệu, tên công ty sản xuất, mã hiệu, quy cách đọc được trên bao bì/tem nhãn/bảng thông số vào mảng "visibleText" (ví dụ: ["润新 RUNXIN", "64502(F65P1)", "软化/时间型", "带485通讯", "2吨/小时"] hoặc ["TDS Tester", "MIN-230", "AC110~240V", "C=1.0/0~2000ppm", "Quanzhou Clayson Automation Technology Co., Ltd."]).
+2. NHẬN DIỆN ĐẦY ĐỦ THƯƠNG HIỆU, NHÀ SẢN XUẤT & MÃ MODEL:
+   - Nếu trên bao bì/tem nhãn ghi thương hiệu nhà sản xuất hoặc tên công ty sản xuất (ví dụ: "Quanzhou Clayson Automation Technology Co., Ltd." -> brand = "CLAYSON"; "润新 RUNXIN" -> brand = "RUNXIN"; hoặc EXTREPURE, FROTEC, CREATE, BOQU, SUPMEA, RUNMO, PUROLITE, DUPONT, LANXESS, TORAY, HYDRANAUTICS, VONTRON, HONSUN, WAVE CYBER, HUAMO, PENTAIR, CANATURE, CNP, GRUNDFOS, SEKO, PROMINENT, VIQUA, CANPURE, IONPURE...), BẮT BUỘC giữ đúng thương hiệu đó trong trường "brand" và tên nhà sản xuất trong "manufacturer".
+   - TUYỆT ĐỐI KHÔNG tự ý gắn "VUTECH" làm "brand" hoặc tự sinh mã giả "VT-01", "VT-02".
+   - Trường "rawModel" giữ nguyên văn mã in trên bao bì/bảng thông số (ví dụ: "64502(F65P1)", "MIN-230", "001X7(C100)"). Trường "model" chuẩn hóa ký hiệu (ví dụ: "F65P1 (64502)", "MIN-230", "001×7 (C100)", "RO-3013-400").
 3. PHÂN LOẠI CHÍNH XÁC VÀO 1 TRONG 10 NHÓM NGÀNH XỬ LÝ NƯỚC ("categoryId" và "category"):
    - "01_ro_membrane": "Màng lọc RO"
    - "02_uf_membrane": "Màng lọc UF"
@@ -400,14 +397,15 @@ QUY TẮC BẮT BUỘC (TUYỆT ĐỐI TUÂN THỦ):
    - "06_control_valves": "Van điều khiển"
    - "07_membrane_housings": "Vỏ màng lọc"
    - "08_edi_equipment": "Thiết bị EDI"
-   - "09_auxiliary_equipment": "Thiết bị phụ trợ"
+   - "09_auxiliary_equipment": "Thiết bị phụ trợ" (Bao gồm Bộ đo TDS/EC/pH/ORP trực tuyến, Bơm cao áp RO, Bơm định lượng, Lưu lượng kế, Đèn UV...)
    - "10_complete_systems": "Hệ thống xử lý nước hoàn chỉnh"
 4. CHUẨN HÓA TÊN SẢN PHẨM ("productName" và "shortName"):
    - Công thức: [Loại sản phẩm cụ thể] + [Thương hiệu] + [Model chuẩn].
-   - Ví dụ bắt buộc: Nếu đọc được "EXTREPURE" + "001X7(C100)" -> productName = "Hạt Nhựa Cation EXTREPURE 001×7 (C100)", shortName = "Hạt Nhựa Cation EXTREPURE 001×7".
-5. THÔNG SỐ KỸ THUẬT ĐỘNG THEO ĐÚNG CHỦNG LOẠI ("technicalSpecifications"):
-   - Mỗi phần tử gồm: { "name": "...", "value": "...", "unit": "...", "source": "IMAGE_LABEL", "confidence": 0.95, "verified": true }.
-   - TUYỆT ĐỐI KHÔNG gắn thông số điện/van tự động (như "Nguồn điện DC 12V - 1.5A", "3 chế độ lọc và sục rửa") cho bao Hạt nhựa trao đổi ion hoặc Vật liệu lọc.
+   - Ví dụ: "Van Tự Động Làm Mềm Nước RUNXIN F65P1 (64502)", "Bộ Đo & Giám Sát TDS Trực Tuyến CLAYSON MIN-230", "Hạt Nhựa Cation EXTREPURE 001×7 (C100)".
+5. NHẬN ĐỊNH CHỨC NĂNG HOẠT ĐỘNG & THÔNG SỐ KỸ THUẬT ("technicalSpecifications" & "applications"):
+   - Dịch toàn bộ bảng thông số tiếng Trung/Anh trên ảnh sang tiếng Việt chuẩn ngành xử lý nước và kết hợp thông tin thị trường để điền 4–7 thông số kỹ thuật chuẩn xác.
+   - BẮT BUỘC có 1 thông số { "name": "Chức năng hoạt động", "value": "<Mô tả rõ chức năng vận hành của thiết bị/vật tư trong hệ thống xử lý nước>", "source": "DATASHEET", "confidence": 0.96, "verified": true }.
+   - TUYỆT ĐỐI KHÔNG gắn thông số điện/van tự động cho bao Hạt nhựa trao đổi ion hoặc Vật liệu lọc.
 
 Trả về DUY NHẤT một đối tượng JSON hợp lệ có đầy đủ các trường:
 productName, shortName, brand, manufacturer, model, rawModel, sku, categoryId, category, subCategory, material, origin, packaging, applications (mảng chuỗi), visibleText (mảng chuỗi), technicalSpecifications (mảng object), confidence (số 0..1), fieldConfidence ({ brand, model, category, productName, specifications }), warnings (mảng chuỗi), conflictingFields (mảng chuỗi), subjectBox ({ x, y, w, h } chuẩn hóa 0..1).`;

@@ -304,14 +304,15 @@ async function startServer() {
 
       const isMultiAngle = parts.length > 1;
       const promptText = `Bạn là Hệ thống Smart Product Recognition Engine 2.0 kết hợp Tra cứu Trực tuyến (Google Search Grounding) chuyên ngành vật tư, thiết bị và công nghệ xử lý nước của CÔNG TY TNHH XNK VUTECH.
-${isMultiAngle ? `Người dùng đang cung cấp ${parts.length} ảnh góc chụp khác nhau của CÙNG MỘT SẢN PHẨM. Hãy hợp nhất toàn bộ chữ đọc được và thông số từ tất cả các ảnh.` : 'Hãy quan sát trực tiếp ảnh gốc của sản phẩm, đọc toàn bộ chữ trên tem nhãn/bao bì/thân thiết bị và CHỦ ĐỘNG TÌM KIẾM TRÊN MẠNG (Google Search) thông tin kỹ thuật thực tế của sản phẩm đó.'}
+${isMultiAngle ? `Người dùng đang cung cấp ${parts.length} ảnh góc chụp khác nhau của CÙNG MỘT SẢN PHẨM. Hãy hợp nhất toàn bộ chữ đọc được và thông số từ tất cả các ảnh.` : 'Hãy quan sát trực tiếp ảnh gốc của sản phẩm, đọc toàn bộ chữ trên tem nhãn/bao bì/màn hình LED/bảng thông số và CHỦ ĐỘNG TÌM KIẾM TRÊN MẠNG (Google Search) thông tin kỹ thuật thực tế của sản phẩm đó.'}
 
 NHIỆM VỤ BẮT BUỘC (LINH ĐỘNG VỚI BẤT KỲ SẢN PHẨM NÀO ĐƯỢC TẢI LÊN):
-1. ĐỌC CHỮ TRÊN TEM NHÃN / BAO BÌ / THÂN MÁY (OCR):
-   - Trích xuất NGUYÊN VĂN mọi dòng chữ, thương hiệu, mã model, thông số in trên ảnh vào mảng "visibleText".
-2. CHỦ ĐỘNG TRA CỨU TRỰC TUYẾN CHO BẤT KỲ SẢN PHẨM MỚI NÀO:
-   - Ngay khi đọc được Thương hiệu + Mã Model (hoặc nhìn thấy hình dáng thiết bị/vật tư bất kỳ của bất kỳ hãng nào trên thị trường), hãy chủ động dùng công cụ tìm kiếm trực tuyến để tra cứu đúng Datasheet / thông số kỹ thuật chuẩn của sản phẩm đó trên mạng.
-   - Giữ đúng Thương hiệu nhà sản xuất gốc trong trường "brand" và mã model gốc trong "rawModel", mã model chuẩn hóa trong "model".
+1. ĐỌC CHỮ TRÊN TEM NHÃN / BAO BÌ / MÀN HÌNH LED / BẢNG THÔNG SỐ (OCR ĐA NGÔN NGỮ ANH - TRUNG - VIỆT):
+   - Trích xuất NGUYÊN VĂN mọi dòng chữ, thương hiệu, tên công ty sản xuất, mã model, thông số in trên ảnh vào mảng "visibleText".
+2. NHẬN DIỆN THƯƠNG HIỆU, NHÀ SẢN XUẤT & MÃ MODEL CHÍNH XÁC:
+   - Nếu trên tem nhãn có tên công ty sản xuất (ví dụ: "Quanzhou Clayson Automation Technology Co., Ltd." -> brand = "CLAYSON", manufacturer = "Quanzhou Clayson Automation Technology Co., Ltd."; hoặc logo song ngữ "润新 RUNXIN" -> brand = "RUNXIN"), BẮT BUỘC nhận diện đúng thương hiệu đó.
+   - Giữ đúng mã model gốc trong "rawModel" (ví dụ: "64502(F65P1)", "MIN-230", "RO-3013-400", "001X7(C100)") và mã chuẩn hóa trong "model" (ví dụ: "F65P1 (64502)", "MIN-230", "RO-3013-400", "001×7 (C100)").
+   - Ngay khi đọc được Thương hiệu + Mã Model, chủ động dùng Google Search để tra cứu đúng Datasheet, chức năng hoạt động và thông số kỹ thuật chuẩn trên thị trường xử lý nước.
    - Tuyệt đối không tự bịa mã giả "VT-01", "VT-02".
 3. PHÂN LOẠI VÀO 1 TRONG 10 NHÓM NGÀNH XỬ LÝ NƯỚC ("categoryId" và "category"):
    - "01_ro_membrane": "Màng lọc RO"
@@ -322,13 +323,13 @@ NHIỆM VỤ BẮT BUỘC (LINH ĐỘNG VỚI BẤT KỲ SẢN PHẨM NÀO ĐƯ�
    - "06_control_valves": "Van điều khiển"
    - "07_membrane_housings": "Vỏ màng lọc"
    - "08_edi_equipment": "Thiết bị EDI"
-   - "09_auxiliary_equipment": "Thiết bị phụ trợ"
+   - "09_auxiliary_equipment": "Thiết bị phụ trợ" (Bao gồm Bộ đo TDS/EC/pH/ORP trực tuyến, Bơm trục đứng cao áp RO, Bơm định lượng, Lưu lượng kế, Đèn UV...)
    - "10_complete_systems": "Hệ thống xử lý nước hoàn chỉnh"
-4. TỰ ĐỘNG CHUẨN HÓA TÊN VÀ ĐIỀN ĐẦY ĐỦ CÁC VỊ TRÍ CẦN THIẾT:
+4. NHẬN ĐỊNH CHỨC NĂNG HOẠT ĐỘNG & CHUẨN HÓA THÔNG SỐ KỸ THUẬT:
    - "productName": [Loại sản phẩm cụ thể] + [Thương hiệu] + [Model chuẩn] + [Thông số phân biệt chính nếu có].
    - "shortName": Tên ngắn gọn súc tích để hiển thị đẹp trên banner thiết kế.
-   - "technicalSpecifications": Điền đầy đủ 3 đến 6 thông số kỹ thuật thực tế chính xác nhất của sản phẩm đó (từ chữ trên ảnh kết hợp tra cứu datasheet trực tuyến trên mạng), mỗi thông số có { "name": "...", "value": "...", "unit": "...", "source": "IMAGE_LABEL" hoặc "DATASHEET", "confidence": 0.95, "verified": true }.
-   - "applications": Các ứng dụng thực tế của sản phẩm.
+   - "technicalSpecifications": Dịch toàn bộ bảng thông số tiếng Anh/Trung trên ảnh sang tiếng Việt chuẩn ngành nước và bổ sung đầy đủ 4 đến 7 thông số kỹ thuật thực tế chính xác nhất (luôn bao gồm 1 dòng thông số { "name": "Chức năng hoạt động", "value": "...", "source": "DATASHEET", "confidence": 0.96, "verified": true }).
+   - "applications": Các chức năng vận hành và ứng dụng thực tế của sản phẩm trong hệ thống xử lý nước.
    - "subjectBox": Tọa độ vùng sản phẩm chính trong ảnh từ 0.0 đến 1.0 ({ "x": 0.12, "y": 0.08, "w": 0.76, "h": 0.84 }).
 
 Trả về DUY NHẤT một đối tượng JSON hợp lệ (không bọc giải thích thừa bên ngoài) theo đúng cấu trúc:

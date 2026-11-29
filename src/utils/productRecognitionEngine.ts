@@ -17,6 +17,7 @@ import {
   filterValidSpecsForCategory,
   formatSpecForCanvas,
   buildCatalogRecognitionSpecs,
+  inferRunxinValveFunctionalProfile,
   type VutechCatalogProduct,
 } from '../constants/waterTreatmentDictionary';
 
@@ -41,6 +42,7 @@ export function toAsciiSlug(text: string): string {
  * Chuẩn hóa mã Model thô đọc từ tem nhãn sang mã Model chuẩn kỹ thuật
  * Ví dụ: "001X7(C100)" -> "001×7 (C100)"
  *         "1812-75GPD"  -> "1812-75 GPD"
+ *         "64502(F65P1)" -> "F65P1 (64502)"
  */
 export function normalizeProductModelCode(rawModel: string): string {
   const cleaned = (rawModel || '').trim();
@@ -49,6 +51,12 @@ export function normalizeProductModelCode(rawModel: string): string {
   // Không bao giờ chấp nhận mã giả VT-01..VT-05 làm model thật
   if (/^VT-0[1-9]$/i.test(cleaned)) {
     return '';
+  }
+
+  // Chuẩn hóa mã tổ hợp nhà máy Runxin: 64502(F65P1) -> F65P1 (64502)
+  const runxinCompositeMatch = cleaned.match(/^(\d{5})\s*\(\s*(F\d{2,3}[A-Z0-9]{1,3})\s*\)$/i);
+  if (runxinCompositeMatch) {
+    return `${runxinCompositeMatch[2].toUpperCase()} (${runxinCompositeMatch[1]})`;
   }
 
   let normalized = cleaned
@@ -114,29 +122,70 @@ export function resolveCanonicalProductTypePrefix(
       if (combinedText.includes('bồn hóa chất')) return 'Bồn Chứa Hóa Chất';
       return 'Cột Lọc Composite';
     case '06_control_valves':
-      if (combinedText.includes('làm mềm') || combinedText.includes('f63') || combinedText.includes('f65') || combinedText.includes('f68') || combinedText.includes('5 ngả')) {
+      if (
+        combinedText.includes('làm mềm') ||
+        combinedText.includes('soften') ||
+        combinedText.includes('软化') ||
+        combinedText.includes('64502') ||
+        combinedText.includes('f63') ||
+        combinedText.includes('f65') ||
+        combinedText.includes('65p1') ||
+        combinedText.includes('f68') ||
+        combinedText.includes('f69') ||
+        combinedText.includes('f74') ||
+        combinedText.includes('f79') ||
+        combinedText.includes('f82') ||
+        combinedText.includes('f116') ||
+        combinedText.includes('5 ngả')
+      ) {
         return 'Van Tự Động Làm Mềm Nước';
       }
-      if (combinedText.includes('f67') || combinedText.includes('f71')) {
+      if (
+        combinedText.includes('sục rửa') ||
+        combinedText.includes('f67') ||
+        combinedText.includes('67c1') ||
+        combinedText.includes('f71') ||
+        combinedText.includes('f75') ||
+        combinedText.includes('f77') ||
+        combinedText.includes('f99')
+      ) {
         return 'Van Tự Động Sục Rửa Cột Lọc';
       }
-      if (combinedText.includes('van cơ') || combinedText.includes('f56') || combinedText.includes('f64')) {
-        return 'Van Cơ Cột Lọc';
+      if (combinedText.includes('van cơ 5 ngả') || combinedText.includes('f64')) {
+        return 'Van Cơ 5 Ngả Làm Mềm Nước';
       }
-      return 'Van Điều Khiển';
+      if (combinedText.includes('van cơ') || combinedText.includes('f56')) {
+        return 'Van Cơ 3 Ngả Sục Rửa Cột Lọc';
+      }
+      return 'Van Điều Khiển Cột Lọc';
     case '07_membrane_housings':
       if (combinedText.includes('inox')) return 'Vỏ Màng RO Inox';
       if (combinedText.includes('composite') || combinedText.includes('frp')) return 'Vỏ Màng RO Composite';
       return 'Vỏ Màng RO';
     case '08_edi_equipment':
-      return 'Module EDI';
+      return 'Module EDI Khử Khoáng';
     case '09_auxiliary_equipment':
-      if (combinedText.includes('bơm định lượng')) return 'Bơm Định Lượng Hóa Chất';
-      if (combinedText.includes('bơm') || combinedText.includes('cdlf') || combinedText.includes('cdl')) return 'Bơm Trục Đứng Cao Áp RO';
+      if (combinedText.includes('tds tester') || combinedText.includes('min-230') || (combinedText.includes('tds') && !combinedText.includes('ec') && !combinedText.includes('độ dẫn'))) {
+        return 'Bộ Đo & Giám Sát TDS Trực Tuyến';
+      }
+      if (combinedText.includes('độ dẫn') || combinedText.includes('conductivity') || combinedText.includes('cct') || combinedText.includes('cm-230')) {
+        return 'Bộ Đo Độ Dẫn Điện / TDS Trực Tuyến';
+      }
+      if (combinedText.includes('ph') || combinedText.includes('orp')) {
+        return 'Bộ Đo & Điều Khiển pH/ORP';
+      }
+      if (combinedText.includes('bơm định lượng') || combinedText.includes('dosing') || combinedText.includes('akl') || combinedText.includes('ams')) {
+        return 'Bơm Định Lượng Hóa Chất';
+      }
+      if (combinedText.includes('bơm') || combinedText.includes('cdlf') || combinedText.includes('cdl') || combinedText.includes('chl')) {
+        return 'Bơm Trục Đứng Cao Áp RO';
+      }
+      if (combinedText.includes('đèn uv') || combinedText.includes('viqua') || combinedText.includes('sterilight')) {
+        return 'Đèn UV Diệt Khuẩn Nước';
+      }
       if (combinedText.includes('đồng hồ áp')) return 'Đồng Hồ Áp Suất';
-      if (combinedText.includes('lưu lượng kế') || combinedText.includes('rotameter')) return 'Lưu Lượng Kế';
-      if (combinedText.includes('tds') || combinedText.includes('độ dẫn') || combinedText.includes('cct') || combinedText.includes('cm-230')) {
-        return 'Bộ Đo Độ Dẫn Điện / TDS';
+      if (combinedText.includes('lưu lượng kế') || combinedText.includes('rotameter') || combinedText.includes('lzs') || combinedText.includes('lzj')) {
+        return 'Lưu Lượng Kế Đường Ống';
       }
       return 'Thiết Bị Phụ Trợ Xử Lý Nước';
     case '10_complete_systems':
@@ -443,7 +492,7 @@ export function matchInternalVutechCatalog(params: {
 
   if (!rawJoined.trim()) return null;
 
-  // Chuẩn hóa nhẹ các biến thể ký tự thường gặp khi quét OCR trên bao tải / tem màng lọc
+  // Chuẩn hóa nhẹ các biến thể ký tự thường gặp khi quét OCR trên bao tải / tem màng lọc / đồng hồ TDS / van Runxin
   const tokens = rawJoined
     .replace(/OO1/g, '001')
     .replace(/O01/g, '001')
@@ -452,7 +501,10 @@ export function matchInternalVutechCatalog(params: {
     .replace(/C10O/g, 'C100')
     .replace(/3O13/g, '3013')
     .replace(/3O12/g, '3012')
-    .replace(/4OO/g, '400');
+    .replace(/4OO/g, '400')
+    .replace(/645O2/g, '64502')
+    .replace(/M1N[-\s]?230/g, 'MIN-230')
+    .replace(/MIN\s+230/g, 'MIN-230');
 
   for (const item of VUTECH_INTERNAL_CATALOG) {
     const brandMatched = tokens.includes(item.brand.toUpperCase());
@@ -462,6 +514,36 @@ export function matchInternalVutechCatalog(params: {
     if (brandMatched && modelMatched) {
       return item;
     }
+  }
+
+  // Nếu đọc được mã van tự động RUNXIN 64502 / F65P1 / 65P1
+  if (
+    tokens.includes('64502') ||
+    tokens.includes('F65P1') ||
+    (tokens.includes('65P1') &&
+      (tokens.includes('RUNXIN') ||
+        tokens.includes('2.5') ||
+        tokens.includes('1.05') ||
+        tokens.includes('485') ||
+        tokens.includes('3/4')))
+  ) {
+    const runxinF65P1 = VUTECH_INTERNAL_CATALOG.find(
+      (it) => it.id === 'cat-runxin-f65p1-64502',
+    );
+    if (runxinF65P1) return runxinF65P1;
+  }
+
+  // Nếu đọc được bộ đo TDS CLAYSON MIN-230
+  if (
+    tokens.includes('MIN-230') ||
+    tokens.includes('MIN230') ||
+    (tokens.includes('CLAYSON') &&
+      (tokens.includes('TDS') || tokens.includes('2000PPM') || tokens.includes('C=1.0')))
+  ) {
+    const claysonMin230 = VUTECH_INTERNAL_CATALOG.find(
+      (it) => it.id === 'cat-clayson-min-230',
+    );
+    if (claysonMin230) return claysonMin230;
   }
 
   // Nếu đọc được chữ EXTREPURE kèm CATION hoặc 001 hoặc C100 trên bao tải
@@ -486,7 +568,7 @@ export function matchInternalVutechCatalog(params: {
     if (frotec3013) return frotec3013;
   }
 
-  // Nếu khớp chính xác một model đặc thù (như 001X7(C100), RO-3013-400, XLPFT-8040, F63B1, KXA-200)
+  // Nếu khớp chính xác một model đặc thù (như 001X7(C100), RO-3013-400, XLPFT-8040, F65P1, MIN-230, F63B1, KXA-200)
   for (const item of VUTECH_INTERNAL_CATALOG) {
     const strongAliasMatch = item.rawModelAliases.some((alias) => {
       if (alias.length < 4) return false;
@@ -589,6 +671,36 @@ const OCR_BRAND_STOPWORDS = new Set([
   'CE',
   'VUTECH',
   'PRODUCT',
+  'NAME',
+  'TESTER',
+  'METER',
+  'MONITOR',
+  'SENSOR',
+  'CONTROLLER',
+  'INPUT',
+  'OUTPUT',
+  'POWER',
+  'SUPPLY',
+  'MEASURING',
+  'RANGE',
+  'CONSTANT',
+  'QUANZHOU',
+  'WENZHOU',
+  'SHANGHAI',
+  'BEIJING',
+  'GUANGZHOU',
+  'SHENZHEN',
+  'ZHEJIANG',
+  'JIANGSU',
+  'SHANDONG',
+  'AUTOMATION',
+  'TECHNOLOGY',
+  'ENVIRONMENTAL',
+  'MANUFACTURING',
+  'MACHINE',
+  'EQUIPMENT',
+  'COMPANY',
+  'LIMITED',
   'IMAGE',
   'PHOTO',
   'IMG',
@@ -597,7 +709,204 @@ const OCR_BRAND_STOPWORDS = new Set([
 ]);
 
 /**
- * Trích xuất linh động Thương hiệu, Model, Nhóm sản phẩm, Vật liệu, Xuất xứ, Quy cách
+ * Suy luận Chức năng hoạt động (Operational Function) và Ứng dụng chuẩn theo nhóm thiết bị xử lý nước
+ */
+export function inferWaterTreatmentOperationalFunction(params: {
+  categoryId: WaterTreatmentCategoryId;
+  subCategory: string;
+  fullTextPool: string;
+}): {
+  operationalFunction: string;
+  applications: string[];
+} {
+  const lower = `${params.subCategory} ${params.fullTextPool}`.toLowerCase();
+
+  switch (params.categoryId) {
+    case '01_ro_membrane':
+      if (lower.includes('8040') || lower.includes('4040') || lower.includes('bw') || lower.includes('xlp')) {
+        return {
+          operationalFunction: 'Lọc thẩm thấu ngược RO công nghiệp khử muối, TDS, kim loại nặng & vi khuẩn ở áp suất cao',
+          applications: [
+            'Hệ thống lọc nước tinh khiết RO công nghiệp, nhà máy thực phẩm, dược phẩm, nước đóng bình',
+            'Xử lý nước cấp lò hơi, tiền xử lý hệ thống khử khoáng EDI',
+          ],
+        };
+      }
+      return {
+        operationalFunction: 'Lọc thẩm thấu ngược RO công suất cao khử 97–99% muối hòa tan (TDS), vi khuẩn và kim loại nặng',
+        applications: [
+          'Máy lọc nước RO bán công nghiệp 50–100 L/h cho trường học, bệnh viện, xưởng sản xuất',
+          'Hệ thống lọc nước uống trực tiếp tinh khiết',
+        ],
+      };
+
+    case '02_uf_membrane':
+      return {
+        operationalFunction: 'Màng siêu lọc sợi rỗng UF (0.01 µm) loại bỏ chất rắn lơ lửng, độ đục, keo, vi khuẩn mà vẫn giữ khoáng tự nhiên',
+        applications: [
+          'Hệ thống siêu lọc UF tổng sinh hoạt và công nghiệp',
+          'Tiền xử lý bảo vệ màng lọc RO công nghiệp, lọc nước mặt & nước ngầm',
+        ],
+      };
+
+    case '03_ion_resin':
+      if (lower.includes('anion') || lower.includes('201')) {
+        return {
+          operationalFunction: 'Trao đổi ion Anion khử các gốc axit, nitrat, sunfat, silicat và chất hữu cơ hòa tan trong nước',
+          applications: [
+            'Hệ thống khử khoáng DI 2 cấp (Cation - Anion) sản xuất nước thuần',
+            'Xử lý nước cấp nồi hơi, ngành điện tử, xi mạ, dược phẩm',
+          ],
+        };
+      }
+      if (lower.includes('mixed') || lower.includes('mb')) {
+        return {
+          operationalFunction: 'Hạt nhựa trao đổi ion hỗn hợp (Mixed Bed) đánh bóng nước siêu tinh khiết đạt điện trở suất 15–18 MΩ·cm',
+          applications: [
+            'Cột lọc đánh bóng sau RO hoặc EDI cho ngành bán dẫn, dược phẩm, phòng thí nghiệm',
+          ],
+        };
+      }
+      return {
+        operationalFunction: 'Trao đổi ion Na+ khử triệt để Ca2+, Mg2+ gây độ cứng trong nước, chống đóng cặn đường ống và lò hơi',
+        applications: [
+          'Làm mềm nước cứng cho nồi hơi công nghiệp, tháp giải nhiệt, hệ thống tiền xử lý RO',
+          'Cột làm mềm nước tổng sinh hoạt, khách sạn, nhà máy chế biến thực phẩm',
+        ],
+      };
+
+    case '04_filter_media':
+      if (lower.includes('than') || lower.includes('carbon')) {
+        return {
+          operationalFunction: 'Hấp phụ clo dư, hợp chất hữu cơ, màu, mùi lạ và độc tố hòa tan trong nước',
+          applications: [
+            'Cột lọc than hoạt tính tiền xử lý bảo vệ màng RO và hạt nhựa trao đổi ion',
+            'Khử mùi, khử clo nước cấp sinh hoạt và sản xuất thực phẩm, đồ uống',
+          ],
+        };
+      }
+      if (lower.includes('mangan') || lower.includes('birm') || lower.includes('odm') || lower.includes('filox')) {
+        return {
+          operationalFunction: 'Xúc tác oxy hóa và kết tủa khử phèn sắt (Fe), mangan (Mn) và mùi tanh H2S trong nước giếng khoan',
+          applications: [
+            'Hệ thống xử lý nước giếng khoan nhiễm phèn sắt, mangan cao',
+            'Trạm cấp nước sinh hoạt và công nghiệp',
+          ],
+        };
+      }
+      return {
+        operationalFunction: 'Lọc cơ học giữ lại cặn lơ lửng, bùn đất, rỉ sét và làm trong nước đầu nguồn',
+        applications: [
+          'Cột lọc đa tầng tiền xử lý hệ thống lọc nước công nghiệp và sinh hoạt',
+        ],
+      };
+
+    case '05_vessels_tanks':
+      return {
+        operationalFunction: 'Bình chịu áp lực chứa vật liệu lọc (cát, than hoạt tính, mangan) hoặc hạt nhựa trao đổi ion làm mềm nước',
+        applications: [
+          'Cột lọc thô đa tầng và cột làm mềm nước trong dây chuyền RO/UF công nghiệp',
+          'Hệ thống lọc tổng tòa nhà, nhà máy, bệnh viện',
+        ],
+      };
+
+    case '06_control_valves':
+      if (
+        lower.includes('làm mềm') ||
+        lower.includes('soften') ||
+        lower.includes('软化') ||
+        lower.includes('f63') ||
+        lower.includes('f65') ||
+        lower.includes('65p1') ||
+        lower.includes('64502') ||
+        lower.includes('f68') ||
+        lower.includes('f64')
+      ) {
+        return {
+          operationalFunction: 'Tự động điều khiển 5 chu trình làm mềm nước (Lọc – Rửa ngược – Hút muối hoàn nguyên – Cấp nước bồn muối – Rửa xuôi)',
+          applications: [
+            'Điều khiển tự động cột làm mềm nước Cation cho hệ thống RO, lò hơi, tháp giải nhiệt',
+            'Hệ thống làm mềm nước tự động kết nối tủ điều khiển trung tâm PLC/RS-485',
+          ],
+        };
+      }
+      return {
+        operationalFunction: 'Tự động điều khiển 3 chu trình lọc và sục rửa cột vật liệu lọc (Lọc – Rửa ngược Backwash – Rửa xuôi Fast Rinse)',
+        applications: [
+          'Điều khiển tự động cột lọc đa tầng (cát thạch anh, than hoạt tính, quặng mangan)',
+          'Hệ thống tiền xử lý RO/UF công nghiệp vận hành tự động hoàn toàn',
+        ],
+      };
+
+    case '07_membrane_housings':
+      return {
+        operationalFunction: 'Vỏ chịu áp lực cao bảo vệ và cố định màng lọc RO công nghiệp trong quá trình tách muối thẩm thấu ngược',
+        applications: [
+          'Lắp đặt màng RO 4040 / 8040 trong hệ thống lọc nước RO công nghiệp',
+        ],
+      };
+
+    case '08_edi_equipment':
+      return {
+        operationalFunction: 'Khử khoáng điện tử liên tục (Electrodeionization) kết hợp màng trao đổi ion và dòng điện một chiều, không dùng hóa chất tái sinh',
+        applications: [
+          'Sản xuất nước siêu tinh khiết (15–18 MΩ·cm) cho dược phẩm, vi điện tử, nhiệt điện',
+        ],
+      };
+
+    case '09_auxiliary_equipment':
+      if (lower.includes('tds') || lower.includes('min-230') || lower.includes('cm-230') || lower.includes('cct') || lower.includes('độ dẫn')) {
+        return {
+          operationalFunction: 'Đo và hiển thị trực tuyến liên tục chỉ số Tổng chất rắn hòa tan (TDS / ppm) hoặc Độ dẫn điện (EC / µS/cm) của nước sau lọc RO',
+          applications: [
+            'Lắp trên mặt tủ điện hệ thống lọc nước tinh khiết RO công nghiệp để giám sát chất lượng nước thành phẩm 24/7',
+            'Kiểm soát ngưỡng TDS trong dây chuyền sản xuất nước đóng bình, dược phẩm, thực phẩm',
+          ],
+        };
+      }
+      if (lower.includes('bơm định lượng') || lower.includes('dosing') || lower.includes('akl') || lower.includes('seko')) {
+        return {
+          operationalFunction: 'Châm định lượng chính xác hóa chất chống cáu cặn (Antiscalant), Javen (Clo), axit/kiềm điều chỉnh pH vào đường ống',
+          applications: [
+            'Hệ thống châm hóa chất tiền xử lý bảo vệ màng RO công nghiệp',
+            'Trạm xử lý nước cấp và nước thải công nghiệp',
+          ],
+        };
+      }
+      if (lower.includes('cdlf') || lower.includes('cdl') || lower.includes('bơm')) {
+        return {
+          operationalFunction: 'Bơm ly tâm trục đứng đa tầng cánh tạo áp suất cao ổn định đẩy nước qua hệ thống màng lọc RO công nghiệp',
+          applications: [
+            'Bơm cao áp trục chính cho hệ thống RO công nghiệp 250 L/h – 50 m³/h',
+            'Bơm tăng áp hệ thống lọc UF, tòa nhà và nhà máy',
+          ],
+        };
+      }
+      return {
+        operationalFunction: 'Giám sát, đo lường và hỗ trợ vận hành ổn định áp suất, lưu lượng và chất lượng nước trong hệ thống xử lý nước',
+        applications: [
+          'Lắp đặt trên khung giàn và tủ điều khiển hệ thống xử lý nước RO / UF / EDI công nghiệp',
+        ],
+      };
+
+    case '10_complete_systems':
+      return {
+        operationalFunction: 'Dây chuyền xử lý nước đồng bộ tích hợp lọc đa tầng, làm mềm, thẩm thấu ngược RO và khử trùng tự động',
+        applications: [
+          'Cung cấp nước tinh khiết đạt chuẩn QCVN cho nhà máy sản xuất, bệnh viện, trường học',
+        ],
+      };
+
+    default:
+      return {
+        operationalFunction: 'Xử lý, lọc và kiểm soát chất lượng nước theo tiêu chuẩn kỹ thuật ngành nước',
+        applications: ['Hệ thống lọc và xử lý nước dân dụng & công nghiệp VUTECH'],
+      };
+  }
+}
+
+/**
+ * Trích xuất linh động Thương hiệu, Model, Nhóm sản phẩm, Chức năng hoạt động, Vật liệu, Xuất xứ, Quy cách
  * và Thông số kỹ thuật từ BẤT KỲ văn bản OCR + Kết quả tìm kiếm trực tuyến nào.
  * Hoạt động tổng quát cho mọi sản phẩm trên thị trường (không giới hạn ở danh mục mẫu).
  */
@@ -618,6 +927,8 @@ export function extractUniversalProductIdentityAndSpecs(params: {
   material: string;
   origin: string;
   packaging: string;
+  operationalFunction: string;
+  applications: string[];
   specs: TechnicalSpecItem[];
 } {
   const cleanFileName = (params.fileName || '')
@@ -643,23 +954,43 @@ export function extractUniversalProductIdentityAndSpecs(params: {
   const upperOcrText = primaryOcrText.toUpperCase();
   const upperFullPool = fullTextPool.toUpperCase();
 
-  // 1. DÒ THƯƠNG HIỆU (Ưu tiên từ điển thương hiệu -> Nhãn "BRAND:" -> Từ in hoa nổi bật trên tem nhãn)
+  // 1. DÒ THƯƠNG HIỆU & NHÀ SẢN XUẤT (Từ điển thương hiệu -> Tên Công Ty Co., Ltd. trên tem -> Nhãn "BRAND:" -> Từ in hoa nổi bật)
   let detectedBrand = (params.manualBrand || '').trim();
   let detectedManufacturer = '';
   let detectedOrigin = '';
+
+  // (1a) Dò dòng tên nhà sản xuất dạng "... Co., Ltd." trên tem nhãn (VD: "Quanzhou Clayson Automation Technology Co., Ltd.")
+  const companyNameMatch = fullTextPool.match(
+    /\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z0-9-]+){1,6}\s+(?:Co\.,?\s*Ltd\.?|Corporation|Inc\.?|GmbH))\b/i,
+  );
+  if (companyNameMatch && companyNameMatch[1]) {
+    detectedManufacturer = companyNameMatch[1].replace(/\s+/g, ' ').trim();
+  }
 
   if (!detectedBrand) {
     for (const refBrand of WATER_TREATMENT_REFERENCE_BRANDS) {
       if (refBrand.aliases.some((alias) => upperFullPool.includes(alias.toUpperCase()))) {
         detectedBrand = refBrand.brand;
-        detectedManufacturer = refBrand.manufacturer;
+        if (!detectedManufacturer) detectedManufacturer = refBrand.manufacturer;
         detectedOrigin = refBrand.defaultOrigin;
         break;
       }
     }
   }
 
-  // Nếu thương hiệu chưa có trong từ điển tham chiếu, chủ động tìm thương hiệu bất kỳ trên tem nhãn
+  // (1b) Nếu trên tem có tên công ty (VD: "Quanzhou Clayson Automation Technology Co., Ltd.") mà chưa khớp từ điển, tự động tách tên thương hiệu chính
+  if (!detectedBrand && detectedManufacturer) {
+    const companyTokens = detectedManufacturer
+      .replace(/[^a-zA-Z0-9-\s]/g, ' ')
+      .split(/\s+/)
+      .map((w) => w.toUpperCase())
+      .filter((w) => w.length >= 3 && !OCR_BRAND_STOPWORDS.has(w) && !/^(CO|LTD|INC|CORP|GMBH)$/.test(w));
+    if (companyTokens.length > 0) {
+      detectedBrand = companyTokens[0];
+    }
+  }
+
+  // (1c) Nếu thương hiệu chưa có, tìm theo nhãn "BRAND / MANUFACTURER:"
   if (!detectedBrand) {
     const explicitBrandMatch = primaryOcrText.match(
       /\b(?:BRAND|THƯƠNG HIỆU|MFG|MANUFACTURER|BY)\s*[:.-]?\s*([A-Z][A-Z0-9-]{2,15})\b/i,
@@ -672,8 +1003,8 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     }
   }
 
+  // (1d) Quét các dòng đầu tiên của OCR để tìm tên thương hiệu in hoa
   if (!detectedBrand) {
-    // Quét các dòng đầu tiên của OCR để tìm tên thương hiệu in hoa (ví dụ: AQUAPURE, HYDRANAUTICS, LANXESS, SOLTEC, PENTAX...)
     for (const line of ocrLines.slice(0, 8)) {
       const words = line
         .toUpperCase()
@@ -694,27 +1025,59 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     }
   }
 
-  // 2. DÒ MÃ MODEL (Ưu tiên pattern chuyên ngành -> Nhãn "MODEL:" -> Mã chữ+số bất kỳ trên tem)
+  // 2. KIỂM TRA BỘ GIẢI MÃ CHUYÊN SÂU VAN ĐIỀU KHIỂN RUNXIN (64502(F65P1), F63B1, F67C1, 65P1, Bảng thông số tiếng Trung/Anh)
+  const runxinProfile = inferRunxinValveFunctionalProfile(fullTextPool);
+
+  // 3. DÒ MÃ MODEL & PHÂN LOẠI NHÓM SẢN PHẨM
   let detectedRawModel = (params.manualModel || '').trim();
   let detectedCategoryId: WaterTreatmentCategoryId = 'unclassified';
   let detectedCategoryName = 'Chưa xác định nhóm sản phẩm';
   let detectedSubCategory = 'Thiết bị & Vật tư xử lý nước';
+
+  if (runxinProfile) {
+    if (!detectedBrand) {
+      detectedBrand = 'RUNXIN';
+      detectedManufacturer = 'Wenzhou Runxin Manufacturing Machine Co., Ltd.';
+      detectedOrigin = 'China';
+    }
+    if (!detectedRawModel) {
+      detectedRawModel = runxinProfile.rawModel;
+    }
+    detectedCategoryId = '06_control_valves';
+    detectedCategoryName = 'Van điều khiển';
+    detectedSubCategory = runxinProfile.subCategory;
+  }
+
+  // Tìm nhãn Model tường minh trên tem tiếng Anh hoặc tiếng Trung ("Model No: MIN-230", "产品型号: 64502(F65P1)")
+  if (!detectedRawModel) {
+    const explicitStickerModel = fullTextPool.match(
+      /(?:MODEL\s*(?:NO\.?)?|MOD|TYPE|CODE|ITEM|PART\s*NO|P\/N|产品型号|型号)\s*[:.#-]?\s*([A-Z0-9][A-Z0-9-()×xX*/]{2,22})/i,
+    );
+    if (explicitStickerModel && explicitStickerModel[1]) {
+      const candidate = explicitStickerModel[1].trim();
+      if (!OCR_BRAND_STOPWORDS.has(candidate.toUpperCase())) {
+        detectedRawModel = candidate;
+      }
+    }
+  }
 
   for (const cat of WATER_TREATMENT_CATEGORIES) {
     for (const pattern of cat.modelPatterns) {
       const m = primaryOcrText.match(pattern) || fullTextPool.match(pattern);
       if (m && m[0]) {
         if (!detectedRawModel) detectedRawModel = m[0].trim();
-        detectedCategoryId = cat.id;
-        detectedCategoryName = cat.name;
-        detectedSubCategory = cat.subCategories[0];
+        if (detectedCategoryId === 'unclassified') {
+          detectedCategoryId = cat.id;
+          detectedCategoryName = cat.name;
+          detectedSubCategory = cat.subCategories[0];
+        }
         break;
       }
     }
-    if (detectedCategoryId !== 'unclassified') break;
+    if (detectedCategoryId !== 'unclassified' && detectedRawModel) break;
   }
 
-  // Tìm theo từ khóa ngữ nghĩa nếu chưa khớp pattern model cố định
+  // Tìm theo từ khóa ngữ nghĩa (bao gồm cả "Product Name: TDS Tester", "软化/时间型", v.v.)
   if (detectedCategoryId === 'unclassified') {
     const lowerPool = fullTextPool.toLowerCase();
     for (const cat of WATER_TREATMENT_CATEGORIES) {
@@ -727,22 +1090,34 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     }
   }
 
-  // Nếu sản phẩm mới chưa khớp modelPatterns cố định, tìm mã Model tổng quát trên tem nhãn
-  if (!detectedRawModel) {
-    const explicitModelMatch = primaryOcrText.match(
-      /\b(?:MODEL|MOD|TYPE|CODE|ITEM|PART\s*NO|P\/N)\s*[:.#-]?\s*([A-Z0-9][A-Z0-9-()×xX*/]{2,20})\b/i,
-    );
-    if (explicitModelMatch && explicitModelMatch[1]) {
-      const candidate = explicitModelMatch[1].trim();
-      if (!OCR_BRAND_STOPWORDS.has(candidate.toUpperCase())) {
-        detectedRawModel = candidate;
-      }
+  // Tinh chỉnh subCategory chi tiết cho Nhóm 09 (Thiết bị phụ trợ) & Nhóm 06 (Van điều khiển)
+  if (detectedCategoryId === '09_auxiliary_equipment') {
+    const lowerPool = fullTextPool.toLowerCase();
+    if (
+      lowerPool.includes('tds') ||
+      lowerPool.includes('min-230') ||
+      lowerPool.includes('cm-230') ||
+      lowerPool.includes('cct-') ||
+      lowerPool.includes('conductivity') ||
+      lowerPool.includes('measuring range') ||
+      lowerPool.includes('ppm')
+    ) {
+      detectedSubCategory = 'Thiết bị đo & kiểm soát chất lượng nước (TDS / EC / pH / ORP)';
+    } else if (lowerPool.includes('bơm định lượng') || lowerPool.includes('dosing') || lowerPool.includes('akl') || lowerPool.includes('seko')) {
+      detectedSubCategory = 'Bơm định lượng hóa chất';
+    } else if (lowerPool.includes('cdlf') || lowerPool.includes('cdl') || lowerPool.includes('bơm')) {
+      detectedSubCategory = 'Bơm trục đứng cao áp RO';
+    } else if (lowerPool.includes('lưu lượng kế') || lowerPool.includes('rotameter') || lowerPool.includes('lzs')) {
+      detectedSubCategory = 'Lưu lượng kế & Đồng hồ áp suất';
+    } else if (lowerPool.includes('uv') || lowerPool.includes('viqua')) {
+      detectedSubCategory = 'Đèn UV diệt khuẩn nước';
     }
   }
 
   if (!detectedRawModel) {
-    // Tìm tổ hợp Mã Kỹ Thuật chữ-số đặc trưng (VD: RO-3013-400, XLP11-4040, UF-2500, CDLF8-10, P02523W, 001X7(C100), F63C3...)
+    // Tìm tổ hợp Mã Kỹ Thuật chữ-số đặc trưng (VD: MIN-230, RO-3013-400, 64502(F65P1), XLP11-4040, UF-2500, CDLF8-10, 001X7(C100), F63C3...)
     const universalModelRegexes = [
+      /\b\d{5}\s*\(\s*F\d{2,3}[A-Z0-9]{1,3}\s*\)/i,
       /\b(?:001|201)\s*[xX×*]\s*[78](?:\s*\([A-Z0-9-]+\))?\b/i,
       /\b[A-Z]{1,6}\s*[-/]\s*\d{2,5}(?:\s*[-/]\s*[A-Z0-9]{1,6})?\b/,
       /\b[A-Z]{1,5}\d{1,4}(?:[-/][A-Z0-9]{1,6})+\b/,
@@ -751,12 +1126,11 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     ];
 
     for (const rx of universalModelRegexes) {
-      const m = upperOcrText.match(rx);
+      const m = upperOcrText.match(rx) || upperFullPool.match(rx);
       if (m && m[0]) {
         const candidate = m[0].trim();
-        // Không lấy nhầm đơn vị đo hoặc năm sản xuất hoặc điện áp đơn thuần
         if (
-          !/^(202\d|199\d|220V|380V|50HZ|60HZ|100L|25KG|50KG|1000L)$/i.test(candidate) &&
+          !/^(202\d|199\d|220V|380V|240V|110V|50HZ|60HZ|100L|25KG|50KG|1000L|2000PPM)$/i.test(candidate) &&
           candidate.toUpperCase() !== detectedBrand.toUpperCase()
         ) {
           detectedRawModel = candidate;
@@ -766,9 +1140,11 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     }
   }
 
-  const normalizedModel = normalizeProductModelCode(detectedRawModel);
+  const normalizedModel = runxinProfile
+    ? runxinProfile.normalizedModel
+    : normalizeProductModelCode(detectedRawModel);
 
-  // 3. TRÍCH XUẤT VẬT LIỆU, XUẤT XỨ & QUY CÁCH ĐÓNG GÓI TỪ VĂN BẢN OCR + WEB
+  // 4. TRÍCH XUẤT VẬT LIỆU, XUẤT XỨ & QUY CÁCH ĐÓNG GÓI TỪ VĂN BẢN OCR + WEB
   let detectedMaterial = '';
   const materialPatterns: Array<{ rx: RegExp; label: string }> = [
     { rx: /\b(?:SUS\s*304|INOX\s*304|SS\s*304)\b/i, label: 'Inox SUS 304' },
@@ -779,6 +1155,7 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     { rx: /\b(?:PAN|POLYACRYLONITRILE)\b/i, label: 'Sợi rỗng ưa nước PAN' },
     { rx: /\b(?:PES|POLYETHERSULFONE)\b/i, label: 'Màng sợi rỗng PES' },
     { rx: /\b(?:POLYSTYRENE|STYRENE[- ]DIVINYLBENZENE|GEL[- ]TYPE)\b/i, label: 'Polystyrene Gel tổng hợp' },
+    { rx: /\b(?:PPO|ABS|CERAMIC|GỐM)\b/i, label: 'Nhựa kỹ thuật PPO/ABS & Đĩa van Ceramic chống mài mòn' },
     { rx: /\b(?:UPVC|U-PVC)\b/i, label: 'Nhựa kỹ thuật UPVC' },
     { rx: /\b(?:PP|POLYPROPYLENE)\b/i, label: 'Polypropylene (PP)' },
     { rx: /\b(?:COCONUT SHELL|GÁO DỪA|ACTIVATED CARBON|THAN HOẠT TÍNH)\b/i, label: 'Than hoạt tính gáo dừa' },
@@ -789,11 +1166,17 @@ export function extractUniversalProductIdentityAndSpecs(params: {
       break;
     }
   }
+  if (!detectedMaterial && detectedCategoryId === '06_control_valves') {
+    detectedMaterial = 'Nhựa kỹ thuật PPO/ABS & Đĩa van gốm Ceramic chống ăn mòn';
+  }
+  if (!detectedMaterial && detectedCategoryId === '09_auxiliary_equipment' && /TDS|MIN-230|CM-230|CCT/i.test(fullTextPool)) {
+    detectedMaterial = 'Vỏ nhựa kỹ thuật ABS chống ẩm & Điện cực đo hợp kim độ nhạy cao';
+  }
 
   if (!detectedOrigin) {
     const originPatterns: Array<{ rx: RegExp; label: string }> = [
       { rx: /\b(?:MADE IN USA|U\.S\.A|MỸ)\b/i, label: 'USA' },
-      { rx: /\b(?:MADE IN CHINA|P\.R\.C|TRUNG QUỐC)\b/i, label: 'China' },
+      { rx: /\b(?:MADE IN CHINA|P\.R\.C|TRUNG QUỐC|QUANZHOU|WENZHOU|SHANGHAI|ZHEJIANG)\b/i, label: 'China' },
       { rx: /\b(?:MADE IN KOREA|HÀN QUỐC)\b/i, label: 'Korea' },
       { rx: /\b(?:MADE IN JAPAN|NHẬT BẢN)\b/i, label: 'Japan' },
       { rx: /\b(?:MADE IN TAIWAN|ĐÀI LOAN)\b/i, label: 'Taiwan' },
@@ -818,7 +1201,19 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     detectedPackaging = pkgMatch[1].replace(/\s+/g, ' ').trim();
   }
 
-  // 4. TRÍCH XUẤT THÔNG SỐ KỸ THUẬT TỰ ĐỘNG TỪ OCR VÀ WEB SNIPPETS
+  // 5. SUY LUẬN CHỨC NĂNG HOẠT ĐỘNG & ỨNG DỤNG CỦA SẢN PHẨM
+  const functionalInfo = runxinProfile
+    ? {
+        operationalFunction: runxinProfile.operationalFunction,
+        applications: runxinProfile.applications,
+      }
+    : inferWaterTreatmentOperationalFunction({
+        categoryId: detectedCategoryId,
+        subCategory: detectedSubCategory,
+        fullTextPool,
+      });
+
+  // 6. TRÍCH XUẤT THÔNG SỐ KỸ THUẬT TỰ ĐỘNG TỪ OCR, BẢNG THÔNG SỐ SONG NGỮ & WEB SNIPPETS
   const specs: TechnicalSpecItem[] = [];
   const addSpecIfUnique = (
     name: string,
@@ -844,6 +1239,65 @@ export function extractUniversalProductIdentityAndSpecs(params: {
   const detectSource = (pattern: RegExp): FieldDataSource =>
     pattern.test(primaryOcrText) ? 'IMAGE_LABEL' : 'DATASHEET';
 
+  // (6.0) Nếu là Van điều khiển Runxin đã giải mã được hồ sơ kỹ thuật, nạp ngay bộ thông số chuẩn từ bảng thông số
+  if (runxinProfile) {
+    for (const rs of runxinProfile.specs) {
+      addSpecIfUnique(rs.name, rs.value, rs.unit, 'IMAGE_LABEL', 0.96);
+    }
+  }
+
+  // (6.1) Bộ đo TDS / Độ dẫn điện trực tuyến (VD: CLAYSON MIN-230, CREATE CM-230, Measuring Range: C=1.0/0~2000ppm, Input Power Supply: AC110~240V)
+  const measuringRangeMatch = fullTextPool.match(
+    /(?:MEASURING\s*RANGE|RANGE|DẢI\s*ĐO)\s*[:.-]?\s*([A-Z0-9=.~/\s-]{3,28}(?:ppm|µS\/cm|uS\/cm|mS\/cm))/i,
+  );
+  if (measuringRangeMatch && measuringRangeMatch[1]) {
+    const rawRange = measuringRangeMatch[1].replace(/\s+/g, ' ').trim();
+    const cellConstMatch = rawRange.match(/C\s*=\s*(\d+(?:\.\d+)?)/i);
+    const ppmRangeMatch = rawRange.match(/(\d+\s*[~-]\s*\d+\s*(?:ppm|µS\/cm|uS\/cm|mS\/cm))/i);
+    if (ppmRangeMatch) {
+      addSpecIfUnique(
+        'Dải đo TDS',
+        `${ppmRangeMatch[1].replace(/\s+/g, '')}${cellConstMatch ? ` (C=${cellConstMatch[1]})` : ''}`,
+        undefined,
+        'IMAGE_LABEL',
+        0.96,
+      );
+    } else {
+      addSpecIfUnique('Dải đo', rawRange, undefined, 'IMAGE_LABEL', 0.94);
+    }
+    if (cellConstMatch) {
+      addSpecIfUnique('Hằng số điện cực', `C = ${cellConstMatch[1]}`, undefined, 'IMAGE_LABEL', 0.95);
+    }
+  } else {
+    const inlinePpmRange = fullTextPool.match(/\b(?:C\s*=\s*(\d+(?:\.\d+)?)\s*\/?\s*)?(\d+\s*[~-]\s*\d{2,5})\s*(ppm|µS\/cm|uS\/cm)\b/i);
+    if (inlinePpmRange) {
+      const cVal = inlinePpmRange[1] ? ` (C=${inlinePpmRange[1]})` : '';
+      addSpecIfUnique(
+        'Dải đo TDS',
+        `${inlinePpmRange[2].replace(/\s+/g, '')} ${inlinePpmRange[3]}${cVal}`,
+        undefined,
+        'IMAGE_LABEL',
+        0.94,
+      );
+      if (inlinePpmRange[1]) {
+        addSpecIfUnique('Hằng số điện cực', `C = ${inlinePpmRange[1]}`, undefined, 'IMAGE_LABEL', 0.94);
+      }
+    }
+  }
+
+  const powerSupplyMatch = fullTextPool.match(
+    /(?:INPUT\s*POWER\s*SUPPLY|POWER\s*SUPPLY|NGUỒN\s*ĐIỆN)\s*[:.-]?\s*((?:AC|DC)?\s*\d{2,3}\s*[~-]\s*\d{2,3}\s*V|\d{2,3}\s*V(?:AC|DC)?)/i,
+  ) || fullTextPool.match(/\b(AC\s*\d{2,3}\s*[~-]\s*\d{2,3}\s*V)\b/i);
+  if (powerSupplyMatch && powerSupplyMatch[1]) {
+    addSpecIfUnique(
+      'Nguồn điện cấp',
+      powerSupplyMatch[1].replace(/\s+/g, ' ').trim(),
+      undefined,
+      'IMAGE_LABEL',
+      0.95,
+    );
+  }
+
   // (a) Công suất GPD (Màng RO: 50 GPD, 75 GPD, 100 GPD, 400 GPD, 600 GPD, 800 GPD...)
   const gpdRegex = /\b(\d{2,5})\s*GPD\b/i;
   const gpdMatch = fullTextPool.match(gpdRegex);
@@ -859,7 +1313,11 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     if (m1812) addSpecIfUnique('Công suất lọc', m1812[1], 'GPD', 'IMAGE_LABEL', 0.92);
   }
 
-  // (b) Lưu lượng m³/h hoặc L/h hoặc LPM
+  // (b) Lưu lượng m³/h hoặc L/h hoặc LPM (hỗ trợ cả tiếng Trung "2吨/小时" -> "2 m³/h")
+  const cnFlowMatch = fullTextPool.match(/(\d+(?:\.\d+)?)\s*(?:吨\/小时|T\/H)/i);
+  if (cnFlowMatch) {
+    addSpecIfUnique('Lưu lượng định mức', cnFlowMatch[1], 'm³/h', 'IMAGE_LABEL', 0.95);
+  }
   const flowRegex = /\b(\d+(?:[.,]\d+)?(?:\s*[-~]\s*\d+(?:[.,]\d+)?)?)\s*(m3\/h|m³\/h|L\/h|L\/min|LPM|GPM)\b/i;
   const flowMatch = fullTextPool.match(flowRegex);
   if (flowMatch) {
@@ -927,14 +1385,17 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     addSpecIfUnique('Quy cách đóng gói', detectedPackaging, undefined, 'IMAGE_LABEL', 0.93);
   }
 
-  // (j) Cổ kết nối / Đường kính ống (DN, inch, mm)
+  // (j) Cổ kết nối / Đường kính ống (DN, inch, mm, NPSM, OD)
+  if (/\b2\.5"\s*-\s*8\s*NPSM\b/i.test(fullTextPool)) {
+    addSpecIfUnique('Cổ ren kết nối cột', '2.5"-8NPSM (Ống trung tâm 1.05"OD)', undefined, 'IMAGE_LABEL', 0.95);
+  }
   const portRegex = /\b(DN\s*\d{2,3}|\d+(?:\/\d+)?\s*inch|Ø\s*\d{2,3}\s*mm)\b/i;
   const portMatch = fullTextPool.match(portRegex);
   if (portMatch && specs.length < 4) {
     addSpecIfUnique('Kích thước kết nối', portMatch[1].replace(/\s+/g, ' '), undefined, detectSource(portRegex), 0.88);
   }
 
-  // (k) Điện áp / Công suất điện (chỉ áp dụng cho bơm, van điều khiển, EDI, hệ thống)
+  // (k) Điện áp / Công suất điện (chỉ áp dụng cho bơm, van điều khiển, thiết bị đo, EDI, hệ thống)
   if (
     ['06_control_valves', '08_edi_equipment', '09_auxiliary_equipment', '10_complete_systems', 'unclassified'].includes(
       detectedCategoryId,
@@ -947,12 +1408,23 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     }
     const voltRegex = /\b(220\s*V(?:AC)?|380\s*V(?:AC)?|24\s*V(?:DC)?|12\s*V(?:DC)?)\b/i;
     const voltMatch = fullTextPool.match(voltRegex);
-    if (voltMatch) {
+    if (voltMatch && !specs.some((s) => s.name === 'Nguồn điện cấp')) {
       addSpecIfUnique('Điện áp hoạt động', voltMatch[1], undefined, detectSource(voltRegex), 0.89);
     }
   }
 
-  // (l) Vật liệu cấu tạo (nếu đã phát hiện và còn chỗ hiển thị)
+  // (l) Luôn đảm bảo "Chức năng hoạt động" có mặt trong danh sách thông số nếu sản phẩm thuộc nhóm thiết bị/van/vật tư đã xác định
+  if (detectedCategoryId !== 'unclassified' && functionalInfo.operationalFunction) {
+    addSpecIfUnique(
+      'Chức năng hoạt động',
+      functionalInfo.operationalFunction,
+      undefined,
+      'DATASHEET',
+      0.92,
+    );
+  }
+
+  // (m) Vật liệu cấu tạo (nếu đã phát hiện và còn chỗ hiển thị)
   if (detectedMaterial) {
     addSpecIfUnique('Vật liệu cấu tạo', detectedMaterial, undefined, 'DATASHEET', 0.88);
   }
@@ -970,6 +1442,8 @@ export function extractUniversalProductIdentityAndSpecs(params: {
     material: detectedMaterial,
     origin: detectedOrigin,
     packaging: detectedPackaging,
+    operationalFunction: functionalInfo.operationalFunction,
+    applications: functionalInfo.applications,
     specs: validSpecs,
   };
 }
@@ -1164,7 +1638,7 @@ export function parseWaterTreatmentTokensLocally(params: {
     material: extracted.material,
     origin: extracted.origin,
     packaging: extracted.packaging,
-    applications: [],
+    applications: extracted.applications,
     technicalSpecifications: extracted.specs,
     visibleText: params.visibleText || [],
     confidence,
@@ -1612,7 +2086,9 @@ export function normalizeAndValidateAiRecognitionResponse(
     applications:
       Array.isArray(rawApiData.applications) && rawApiData.applications.length > 0
         ? rawApiData.applications.map((a) => String(a).trim()).filter(Boolean)
-        : catalogMatch?.applications || [],
+        : catalogMatch?.applications?.length
+          ? catalogMatch.applications
+          : dynamicExtracted.applications,
     technicalSpecifications: parsedSpecs,
     visibleText,
     confidence: overallConfidence,
@@ -1820,7 +2296,7 @@ async function createRotatedDataUrlForOcr(
 }
 
 /**
- * BỘ QUÉT OCR TRỰC TIẾP TRÊN TRÌNH DUYỆT (CLIENT-SIDE VISION OCR ENGINE)
+ * BỘ QUÉT OCR TRỰC TIẾP TRÌNH DUYỆT (CLIENT-SIDE VISION OCR ENGINE)
  * Hoạt động tự động 100% cho BẤT KỲ sản phẩm nào ngay cả khi Cloudflare Workers chưa cấu hình GEMINI_API_KEY.
  * Hỗ trợ đọc chữ in ngang (0°) và chữ in xoay dọc (270°, 90°) trên mọi bao bì, thân bồn, vỏ màng, tem nhãn thiết bị.
  */
@@ -1834,12 +2310,15 @@ export async function extractVisibleTextWithBrowserOcr(
 
     const extractedLines: string[] = [];
 
-    // 1. Quét góc 0° (chữ ngang chuẩn trên bao bì, tem nhãn,銘판 thiết bị...)
+    // 1. Quét góc 0° (chữ ngang chuẩn trên bao bì, tem nhãn, bảng thông số thiết bị...)
     const img0 = await createRotatedDataUrlForOcr(sourceImageUrl, 0);
     const res0 = await recognizeFn(img0, 'eng');
     const text0 = res0?.data?.text || '';
     for (const line of text0.split(/\r?\n/)) {
-      const cleaned = line.replace(/[^a-zA-Z0-9()×*.,/+-:\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const cleaned = line
+        .replace(/[^a-zA-Z0-9()×*.,/+-:=~"'\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
       if (cleaned.length >= 3) extractedLines.push(cleaned);
     }
 
@@ -1860,7 +2339,7 @@ export async function extractVisibleTextWithBrowserOcr(
         const textRot = resRot?.data?.text || '';
         for (const line of textRot.split(/\r?\n/)) {
           const cleaned = line
-            .replace(/[^a-zA-Z0-9()×*.,/+-:\s]/g, ' ')
+            .replace(/[^a-zA-Z0-9()×*.,/+-:=~"'\s]/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
           if (cleaned.length >= 3) extractedLines.push(cleaned);
@@ -1903,12 +2382,13 @@ async function callDirectBrowserGeminiFallback(params: {
   }));
 
   parts.push({
-    text: `Bạn là Hệ thống Smart Product Recognition Engine 2.0 của CÔNG TY TNHH XNK VUTECH.
+    text: `Bạn là Hệ thống Smart Product Recognition Engine 2.0 chuyên ngành vật tư, thiết bị & công nghệ xử lý nước của CÔNG TY TNHH XNK VUTECH.
 NHIỆM VỤ QUAN TRỌNG:
-1. Đọc toàn bộ chữ, ký hiệu, mã số, thông số in trên tem nhãn/bao bì sản phẩm trong ảnh (bất kể chữ in ngang hay xoay dọc) vào mảng visibleText.
-2. Nhận diện chính xác Thương hiệu (brand) và Mã Model (rawModel & model) của BẤT KỲ sản phẩm nào trong ảnh.
-3. Chủ động tìm kiếm trên mạng (Google Search) theo Thương hiệu + Mã Model vừa đọc được để lấy đúng loại sản phẩm, công dụng và tối thiểu 3 thông số kỹ thuật chuẩn xác của nhà sản xuất (technicalSpecifications: [{name, value, unit, source: "DATASHEET", confidence: 0.92, verified: true}]).
-4. Đặt tên chuẩn tiếng Việt (productName) theo công thức: [Loại sản phẩm] + [Thương hiệu] + [Model] + [Thông số chính nếu có].
+1. Đọc toàn bộ chữ, ký hiệu, mã số, thông số in trên tem nhãn, bao bì, màn hình LED hoặc bảng thông số trên ảnh (cả tiếng Anh, tiếng Trung và tiếng Việt, bất kể chữ in ngang hay xoay dọc) vào mảng visibleText.
+2. Nhận diện chính xác Thương hiệu (brand - bao gồm cả việc trích xuất tên thương hiệu từ dòng tên nhà sản xuất trên tem như "Quanzhou Clayson Automation Technology Co., Ltd." -> CLAYSON, hoặc logo "润新 RUNXIN" -> RUNXIN) và Mã Model (rawModel & model - ví dụ: "64502(F65P1)", "MIN-230", "RO-3013-400", "001X7(C100)").
+3. Nhận định đầy đủ CHỨC NĂNG HOẠT ĐỘNG của sản phẩm trong hệ thống xử lý nước (ví dụ: van tự động làm mềm nước 5 chu trình có truyền thông RS-485, bộ đo & giám sát TDS trực tuyến lắp tủ điện RO, màng lọc RO, hạt nhựa trao đổi ion...) và dịch toàn bộ bảng thông số kỹ thuật trên ảnh sang tiếng Việt chuẩn ngành nước.
+4. Chủ động tìm kiếm trên mạng (Google Search) theo Thương hiệu + Mã Model vừa đọc được để bổ sung tối thiểu 4 thông số kỹ thuật chuẩn xác của nhà sản xuất (technicalSpecifications: [{name, value, unit, source: "IMAGE_LABEL" | "DATASHEET", confidence: 0.95, verified: true}]), luôn bao gồm cả thông số "Chức năng hoạt động".
+5. Đặt tên chuẩn tiếng Việt (productName) theo công thức: [Loại sản phẩm] + [Thương hiệu] + [Model] + [Thông số chính nếu có].
 Trả về DUY NHẤT 1 đối tượng JSON hợp lệ gồm: productName, shortName, brand, manufacturer, model, rawModel, sku, categoryId, category, subCategory, material, origin, packaging, applications, visibleText, technicalSpecifications, confidence, fieldConfidence ({brand, model, category, productName, specifications}), warnings, subjectBox ({x, y, w, h} từ 0..1).`,
   });
 

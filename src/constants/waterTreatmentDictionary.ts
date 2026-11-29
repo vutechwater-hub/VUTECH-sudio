@@ -314,43 +314,83 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
     name: 'Van điều khiển',
     shortTypeLabel: 'Van Điều Khiển',
     subCategories: [
-      'Van tự động sục rửa cột lọc (Auto Filter Valve)',
-      'Van tự động làm mềm nước hoàn nguyên muối (Auto Softener Valve)',
-      'Van cơ 3 ngả (Manual Filter Valve)',
-      'Van cơ 5 ngả hút muối (Manual Softener Valve)',
+      'Van tự động làm mềm nước hoàn nguyên muối (Auto Softener Valve - 5 chu trình)',
+      'Van tự động sục rửa cột lọc đa tầng (Auto Filter Valve - 3 chu trình)',
+      'Van tự động làm mềm tích hợp truyền thông RS-485 (PLC Smart Softener Valve)',
+      'Van cơ 3 ngả sục rửa cột lọc (Manual Filter Valve)',
+      'Van cơ 5 ngả hút muối làm mềm (Manual Softener Valve)',
       'Van điện từ / Van bướm điều khiển khí nén - điện',
     ],
     keywords: [
       'runxin',
+      '润新',
       'autotrol',
       'clack',
       'fleck',
       'van điều khiển',
       'van tự động',
+      'van làm mềm',
+      'van sục rửa',
       'van cơ',
       'van 3 ngả',
       'van 5 ngả',
+      '64502',
+      '63502',
+      '67502',
+      'f65p1',
+      'f65b1',
+      'f65b3',
+      'f63p1',
       'f63b1',
       'f63c3',
-      'f65b1',
+      'f63b3',
       'f67c1',
+      'f67p1',
       'f67b1',
       'f68a1',
+      'f68p1',
+      'f68a3',
       'f71b1',
+      'f71p1',
+      'f74a1',
+      'f74a3',
+      'f75a1',
+      'f77a1',
+      'f78a1',
+      'f82b1',
+      'f96a1',
+      'f99a1',
+      'f112a',
       'f64a',
       'f64b',
       'f56a',
-      'f112a',
+      'f56b',
+      '软化',
+      '时间型',
+      '流量型',
+      '带485通讯',
+      'rs485',
+      '2.5"-8npsm',
+      '1.05"od',
+      '吸盐口',
+      '排水口',
+      '进/出口',
+      '产水量',
+      '适配罐体',
     ],
     modelPatterns: [
-      /\bF(56|63|64|65|67|68|69|71|74|77|78|82|96|99|112)[A-Z]\d?\b/i,
+      /\b6\d{4}\s*\(\s*F\d{2,3}[A-Z]\d?\s*\)/i,
+      /\bF(56|63|64|65|67|68|69|70|71|74|75|77|78|79|82|96|99|107|109|111|112|116|133|134)[A-Z]\d?\b/i,
+      /\bN(56|64|67|74|75|77)[A-Z]\d?\b/i,
+      /\b(FLECK[-\s]?(5600|5800|2510|2750|2850|2900|3150|3900|9000|9100)|AUTOTROL[-\s]?(255|263|268|278)|CLACK[-\s]?WS[123])\b/i,
     ],
     allowedSpecFields: [
-      { name: 'Chức năng van', description: 'Tự động làm mềm (5 chu trình) hoặc Tự động lọc (3 chu trình)' },
-      { name: 'Lưu lượng làm việc', defaultUnit: 'm³/giờ', description: 'Lưu lượng định mức qua van' },
-      { name: 'Cổ kết nối cột lọc', description: '2.5"-8NPSM hoặc 4"-8UN' },
-      { name: 'Đường ống vào / ra / xả', description: 'Kích thước ren kết nối (3/4", 1", 1.5", 2")' },
-      { name: 'Ống trung tâm', description: 'Đường kính ống стояк (26.7 mm / 50 mm)' },
+      { name: 'Chức năng hoạt động', description: 'Tự động làm mềm (5 chu trình) hoặc Tự động sục rửa lọc (3 chu trình)' },
+      { name: 'Lưu lượng làm việc', defaultUnit: 'm³/giờ', description: 'Lưu lượng xử lý định mức qua van (VD: 2 m³/h, 4 m³/h, 6 m³/h, 10 m³/h)' },
+      { name: 'Cổ kết nối & Ống tâm', description: 'Cổ cột 2.5"-8NPSM / 4"-8UN & Ống trung tâm 1.05"OD (Ø27mm) / Ø50mm' },
+      { name: 'Cổng Vào/Ra/Xả/Muối', description: 'Kích thước ren kết nối (VD: Vào/Ra 3/4"M, Xả 1/2"M, Hút muối 3/8"M)' },
+      { name: 'Cột lọc tương thích', description: 'Đường kính cột lọc phù hợp (VD: 6"~12" / Cột 0617 – 1252)' },
+      { name: 'Tín hiệu & Điều khiển', description: 'Theo thời gian / lưu lượng, tích hợp cổng truyền thông RS-485 hoặc PLC' },
       { name: 'Nguồn điện Adapter', description: 'AC 100-240V / DC 12V-1.5A (đối với van tự động)' },
       { name: 'Áp suất nước làm việc', defaultUnit: 'MPa (bar)', description: '0.15 - 0.6 MPa' },
     ],
@@ -364,8 +404,8 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
     subCategories: [
       'Vỏ màng RO Composite / FRP (4040 / 8040)',
       'Vỏ màng RO Inox SUS304 / SUS316L (4040 / 8040)',
-      'Vỏ màng RO dân dụng (1812 / 3012 / 3013)',
-      'Cốc lọc tinh 10 inch / 20 inch / Phin lọc lõi Inox',
+      'Vỏ màng RO dân dụng & bán công nghiệp (1812 / 3012 / 3013)',
+      'Cốc lọc tinh 10 inch / 20 inch / Phin lọc lõi Inox / Bình lọc túi',
     ],
     keywords: [
       'membrane housing',
@@ -379,16 +419,22 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
       '8040-1',
       '8040-2',
       '8040-3',
+      '8040-4',
       '300psi',
       '450psi',
+      '600psi',
       '1000psi',
       'phin lọc inox',
+      'bình lọc túi',
+      'cốc lọc 20 inch',
+      'big blue',
     ],
     modelPatterns: [
       /\b(4040|8040|4021)[-\s]?[1-6](E|W|S)?\b/i,
       /\b(300|450|600|1000)\s*PSI\b/i,
     ],
     allowedSpecFields: [
+      { name: 'Chức năng hoạt động', description: 'Chứa và bảo vệ màng lọc RO/UF chịu áp lực cao' },
       { name: 'Kích thước & Số màng chứa', description: 'Ví dụ: 4040 - 1 màng, 8040 - 2 màng...' },
       { name: 'Vật liệu thân vỏ', description: 'Inox SUS304 / SUS316L hoặc Composite FRP' },
       { name: 'Áp suất thiết kế', defaultUnit: 'psi', description: '300 psi / 450 psi / 600 psi / 1000 psi' },
@@ -426,6 +472,7 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
       /\b(KXA|EDI|LX|VNX|IP)[-\s]?\d{2,4}[A-Z]?\b/i,
     ],
     allowedSpecFields: [
+      { name: 'Chức năng hoạt động', description: 'Khử khoáng điện tử liên tục sản xuất nước siêu tinh khiết không dùng hóa chất' },
       { name: 'Lưu lượng nước siêu tinh khiết', defaultUnit: 'm³/giờ (L/h)', description: 'Công suất định mức của module' },
       { name: 'Điện trở suất nước đầu ra', defaultUnit: 'MΩ·cm', description: 'Thường ≥ 15 - 18 MΩ·cm' },
       { name: 'Tỷ lệ thu hồi nước', defaultUnit: '%', description: '90 - 95%' },
@@ -440,42 +487,85 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
     name: 'Thiết bị phụ trợ',
     shortTypeLabel: 'Thiết Bị Phụ Trợ',
     subCategories: [
-      'Bơm trục đứng cao áp RO (CNP / Grundfos)',
-      'Bơm định lượng hóa chất (Seko / Prominent / Blue-White)',
-      'Đồng hồ áp suất / Lưu lượng kế (Rotameter)',
-      'Cảm biến & Bộ đo TDS / Độ dẫn điện (Conductivity / Resistivity)',
+      'Cảm biến & Bộ đo TDS / Độ dẫn điện (Conductivity / TDS / Resistivity Tester)',
+      'Bơm trục đứng cao áp RO (CNP / Grundfos / Shimge / Ebara)',
+      'Bơm định lượng hóa chất (Seko / Prominent / OBL / Blue-White)',
+      'Đồng hồ áp suất / Lưu lượng kế (Rotameter LZS / LZM)',
       'Tủ điện điều khiển PLC / Công tắc áp suất / Đèn UV diệt khuẩn',
     ],
     keywords: [
+      'tds tester',
+      'tds meter',
+      'conductivity monitor',
+      'conductivity meter',
+      'resistivity monitor',
+      'bộ đo tds',
+      'máy đo tds',
+      'đồng hồ đo tds',
+      'bộ đo độ dẫn điện',
+      'cảm biến tds',
+      'độ dẫn điện',
+      'conductivity',
+      'min-230',
+      'cm-230',
+      'cm-230a',
+      'cct-3320',
+      'cct-3320v',
+      'cct-3320t',
+      'cct-3320e',
+      'cct-5320',
+      'rm-220',
+      'clayson',
+      'quanzhou clayson',
+      'create',
+      'boqu',
+      'supmea',
+      'measuring range',
+      'c=1.0',
+      '0~2000ppm',
+      '0-2000ppm',
+      '0~2000us/cm',
       'bơm cao áp',
       'bơm trục đứng',
       'bơm định lượng',
       'cnp',
       'cdlf',
       'cdl',
+      'chl',
+      'chlf',
       'grundfos',
+      'shimge',
+      'ebara',
+      'pentax',
       'seko',
+      'prominent',
       'đồng hồ áp',
       'lưu lượng kế',
       'rotameter',
-      'cảm biến tds',
-      'độ dẫn điện',
-      'conductivity',
-      'cct-3320',
-      'cm-230',
+      'lzs-15',
+      'lzs-25',
+      'lzs-32',
+      'lzs-50',
       'đèn uv',
+      'viqua',
+      'aquapro',
       'công tắc áp',
     ],
     modelPatterns: [
+      /\b(MIN|CM|TDS|CCT|CON|RM|PH|ORP)[-\s]?\d{3,4}[A-Z]?\b/i,
       /\bCDL(F)?\s*\d+[-\s]\d+\b/i,
-      /\b(CCT|CM|RM)[-\s]?\d{3,4}[A-Z]?\b/i,
-      /\b(AMS|AKA|TEKNA)\s*\d{3}\b/i,
+      /\bCHL(F|FT)?\s*\d+[-\s]\d+\b/i,
+      /\bCR(I|N)?\s*\d+[-\s]\d+\b/i,
+      /\b(AMS|AKA|AKL|AKS|APG|TEKNA)\s*\d{3}\b/i,
+      /\bLZ[SM][-\s]?\d{2,3}[A-Z]?\b/i,
+      /\b(S5Q|S8Q|S12Q|VH200|VH410|UV[-\s]?\d{1,3}W)\b/i,
     ],
     allowedSpecFields: [
-      { name: 'Thông số làm việc chính', description: 'Lưu lượng / Cột áp / Dải đo kỹ thuật' },
-      { name: 'Công suất / Nguồn cấp', description: 'Điện áp hoặc áp suất vận hành' },
-      { name: 'Vật liệu tiếp xúc môi chất', description: 'Inox 304 / 316 / PVDF / UPVC' },
-      { name: 'Chuẩn kết nối', description: 'Mặt bích / Ren tiêu chuẩn / Tín hiệu ngõ ra' },
+      { name: 'Chức năng hoạt động', description: 'Đo giám sát TDS/Độ dẫn điện, Bơm tăng áp RO, Châm hóa chất định lượng, Diệt khuẩn UV...' },
+      { name: 'Thông số làm việc / Dải đo', description: 'Lưu lượng / Cột áp / Dải đo TDS (0~2000 ppm) / Độ dẫn điện (0~2000 µS/cm)' },
+      { name: 'Hằng số điện cực / Cấp chính xác', description: 'Điện cực C=1.0 cm⁻¹ / C=0.1 cm⁻¹ kèm bù nhiệt tự động' },
+      { name: 'Nguồn điện / Công suất', description: 'Điện áp cấp (AC 110~240V / 220V / 380V) hoặc công suất (W / kW)' },
+      { name: 'Vật liệu & Chuẩn kết nối', description: 'Inox 304/316, PVDF, UPVC, Lắp mặt tủ Panel 48×96mm, Ren 1/2" NPT' },
     ],
     forbiddenSpecKeywords: ['bao 25 lít', 'dung lượng trao đổi eq/l'],
   },
@@ -488,7 +578,7 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
       'Hệ thống lọc nước RO công nghiệp',
       'Hệ thống siêu lọc UF công nghiệp',
       'Hệ thống xử lý nước siêu tinh khiết RO + EDI',
-      'Hệ thống lọc tổng đầu nguồn biệtự / tòa nhà',
+      'Hệ thống lọc tổng đầu nguồn biệt thự / tòa nhà',
       'Hệ thống làm mềm nước nồi hơi / tháp giải nhiệt',
       'Hệ thống xử lý nước cấp dược phẩm / y tế / thực phẩm',
     ],
@@ -508,6 +598,7 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
       /\b(VT[-\s]?RO|RO[-\s]?SYS)[-\s]?\d{3,5}\b/i,
     ],
     allowedSpecFields: [
+      { name: 'Chức năng hoạt động', description: 'Xử lý nước cấp đạt chuẩn tinh khiết RO / Siêu tinh khiết EDI / Lọc tổng sinh hoạt' },
       { name: 'Công suất thiết kế', defaultUnit: 'L/giờ (m³/giờ)', description: 'Công suất nước thành phẩm' },
       { name: 'Cấu hình công nghệ', description: 'Tiền xử lý + RO 1 cấp/2 cấp + EDI/UV' },
       { name: 'Khung giá đỡ & Đường ống', description: 'Khung Inox SUS304, ống UPVC/Inox vi sinh' },
@@ -519,8 +610,8 @@ export const WATER_TREATMENT_CATEGORIES: WaterTreatmentCategoryDef[] = [
 ];
 
 /**
- * DANH SÁCH THƯƠNG HIỆU THAM CHIẾU TRONG NGÀNH XỬ LÝ NƯỚC
- * Chỉ dùng để đối chiếu khi có bằng chứng từ chữ đọc được (OCR) hoặc danh mục sản phẩm.
+ * DANH SÁCH THƯƠNG HIỆU THAM CHIẾU TRONG NGÀNH XỬ LÝ NƯỚC TRÊN THỊ TRƯỜNG HIỆN HÀNH
+ * Chỉ dùng để đối chiếu khi có bằng chứng từ chữ đọc được (OCR), tên công ty sản xuất hoặc danh mục sản phẩm.
  * KHÔNG BAO GIỜ ép gán thương hiệu khi không có bằng chứng.
  */
 export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
@@ -536,14 +627,42 @@ export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
     aliases: ['FROTEC', 'FRO-TEC'],
     manufacturer: 'FROTEC Membrane Technology',
     defaultOrigin: 'Trung Quốc',
-    typicalCategories: ['01_ro_membrane'],
+    typicalCategories: ['01_ro_membrane', '07_membrane_housings'],
   },
   {
     brand: 'RUNXIN',
-    aliases: ['RUNXIN', 'RUN XIN'],
+    aliases: ['RUNXIN', 'RUN XIN', '润新', 'WENZHOU RUNXIN'],
     manufacturer: 'Wenzhou Runxin Manufacturing Machine Co., Ltd.',
-    defaultOrigin: 'Trung Quốc',
+    defaultOrigin: 'Trung Quốc (Chính hãng RUNXIN)',
     typicalCategories: ['06_control_valves'],
+  },
+  {
+    brand: 'CLAYSON',
+    aliases: ['CLAYSON', 'QUANZHOU CLAYSON', 'CLAYSON AUTOMATION', 'CLEMSON AUTOMATION'],
+    manufacturer: 'Quanzhou Clayson Automation Technology Co., Ltd.',
+    defaultOrigin: 'Trung Quốc',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'CREATE',
+    aliases: ['CREATE', 'CREATE INSTRUMENT', 'CCT-3320', 'CM-230'],
+    manufacturer: 'Beijing Create Instrumentation Technology Co., Ltd.',
+    defaultOrigin: 'Trung Quốc',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'BOQU',
+    aliases: ['BOQU', 'SHANGHAI BOQU'],
+    manufacturer: 'Shanghai Boqu Instrument Co., Ltd.',
+    defaultOrigin: 'Trung Quốc',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'SUPMEA',
+    aliases: ['SUPMEA', 'SINOMEASURE'],
+    manufacturer: 'Supmea Automation Co., Ltd.',
+    defaultOrigin: 'Trung Quốc',
+    typicalCategories: ['09_auxiliary_equipment'],
   },
   {
     brand: 'RUNMO',
@@ -561,23 +680,65 @@ export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
   },
   {
     brand: 'DUPONT',
-    aliases: ['DUPONT', 'FILMTEC', 'DOW', 'DOW FILMTEC'],
+    aliases: ['DUPONT', 'FILMTEC', 'DOW', 'DOW FILMTEC', 'AMBERLITE'],
     manufacturer: 'DuPont Water Solutions (FilmTec)',
     defaultOrigin: 'Mỹ (USA)',
-    typicalCategories: ['01_ro_membrane', '03_ion_resin'],
+    typicalCategories: ['01_ro_membrane', '03_ion_resin', '02_uf_membrane'],
+  },
+  {
+    brand: 'LANXESS',
+    aliases: ['LANXESS', 'LEWATIT'],
+    manufacturer: 'LANXESS Deutschland GmbH',
+    defaultOrigin: 'Đức (Germany)',
+    typicalCategories: ['03_ion_resin'],
+  },
+  {
+    brand: 'SAMYANG',
+    aliases: ['SAMYANG', 'TRILITE'],
+    manufacturer: 'Samyang Corporation',
+    defaultOrigin: 'Hàn Quốc (Korea)',
+    typicalCategories: ['03_ion_resin'],
+  },
+  {
+    brand: 'THERMAX',
+    aliases: ['THERMAX', 'TULSION'],
+    manufacturer: 'Thermax Limited',
+    defaultOrigin: 'Ấn Độ (India)',
+    typicalCategories: ['03_ion_resin'],
+  },
+  {
+    brand: 'INDION',
+    aliases: ['INDION', 'ION EXCHANGE INDIA'],
+    manufacturer: 'Ion Exchange (India) Ltd.',
+    defaultOrigin: 'Ấn Độ (India)',
+    typicalCategories: ['03_ion_resin'],
+  },
+  {
+    brand: 'MITSUBISHI',
+    aliases: ['MITSUBISHI', 'DIAION'],
+    manufacturer: 'Mitsubishi Chemical Corporation',
+    defaultOrigin: 'Nhật Bản (Japan)',
+    typicalCategories: ['03_ion_resin'],
   },
   {
     brand: 'TORAY',
-    aliases: ['TORAY', 'ROMEMBRA'],
+    aliases: ['TORAY', 'ROMEMBRA', 'CSM', 'TORAY CSM'],
     manufacturer: 'Toray Industries, Inc.',
     defaultOrigin: 'Nhật Bản / Hàn Quốc',
     typicalCategories: ['01_ro_membrane', '02_uf_membrane'],
   },
   {
     brand: 'HYDRANAUTICS',
-    aliases: ['HYDRANAUTICS', 'NITTO HYDRANAUTICS'],
+    aliases: ['HYDRANAUTICS', 'NITTO', 'NITTO HYDRANAUTICS'],
     manufacturer: 'Hydranautics - A Nitto Group Company',
     defaultOrigin: 'Mỹ (USA)',
+    typicalCategories: ['01_ro_membrane'],
+  },
+  {
+    brand: 'LG CHEM',
+    aliases: ['LG CHEM', 'NANOH2O', 'LG WATER SOLUTIONS'],
+    manufacturer: 'LG Chem Water Solutions',
+    defaultOrigin: 'Hàn Quốc (Korea)',
     typicalCategories: ['01_ro_membrane'],
   },
   {
@@ -588,9 +749,23 @@ export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
     typicalCategories: ['01_ro_membrane'],
   },
   {
+    brand: 'SUEZ',
+    aliases: ['SUEZ', 'VEOLIA', 'GE WATER', 'DESAL'],
+    manufacturer: 'Veolia / SUEZ Water Technologies & Solutions',
+    defaultOrigin: 'Mỹ / Pháp',
+    typicalCategories: ['01_ro_membrane', '02_uf_membrane', '08_edi_equipment'],
+  },
+  {
     brand: 'HONSUN',
     aliases: ['HONSUN'],
     manufacturer: 'Honsun Water Treatment Equipment',
+    defaultOrigin: 'Trung Quốc',
+    typicalCategories: ['05_vessels_tanks', '07_membrane_housings'],
+  },
+  {
+    brand: 'WAVE CYBER',
+    aliases: ['WAVE CYBER', 'WAVECYBER'],
+    manufacturer: 'Wave Cyber (Shanghai) Co., Ltd.',
     defaultOrigin: 'Trung Quốc',
     typicalCategories: ['05_vessels_tanks', '07_membrane_housings'],
   },
@@ -602,11 +777,18 @@ export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
     typicalCategories: ['02_uf_membrane', '05_vessels_tanks'],
   },
   {
+    brand: 'LITREE',
+    aliases: ['LITREE'],
+    manufacturer: 'Litree Purifying Technology Co., Ltd.',
+    defaultOrigin: 'Trung Quốc',
+    typicalCategories: ['02_uf_membrane'],
+  },
+  {
     brand: 'PENTAIR',
-    aliases: ['PENTAIR', 'AUTOTROL', 'FLECK', 'STRUCTURAL'],
+    aliases: ['PENTAIR', 'AUTOTROL', 'FLECK', 'STRUCTURAL', 'CODELINE', 'PENTEK'],
     manufacturer: 'Pentair Water Solutions',
     defaultOrigin: 'Mỹ / Quốc tế',
-    typicalCategories: ['05_vessels_tanks', '06_control_valves'],
+    typicalCategories: ['05_vessels_tanks', '06_control_valves', '07_membrane_housings'],
   },
   {
     brand: 'CANATURE',
@@ -617,7 +799,7 @@ export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
   },
   {
     brand: 'CNP',
-    aliases: ['CNP', 'NANFANG PUMP'],
+    aliases: ['CNP', 'NANFANG', 'NANFANG PUMP'],
     manufacturer: 'CNP Nanfang Pump Industry Co., Ltd.',
     defaultOrigin: 'Trung Quốc',
     typicalCategories: ['09_auxiliary_equipment'],
@@ -630,11 +812,81 @@ export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
     typicalCategories: ['09_auxiliary_equipment'],
   },
   {
+    brand: 'SHIMGE',
+    aliases: ['SHIMGE'],
+    manufacturer: 'Shimge Pump Industry Group Co., Ltd.',
+    defaultOrigin: 'Trung Quốc',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'EBARA',
+    aliases: ['EBARA'],
+    manufacturer: 'Ebara Corporation',
+    defaultOrigin: 'Nhật Bản / Quốc tế',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'PENTAX',
+    aliases: ['PENTAX', 'PENTAX PUMPS'],
+    manufacturer: 'Pentax Industries S.p.A.',
+    defaultOrigin: 'Ý (Italy)',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
     brand: 'SEKO',
     aliases: ['SEKO'],
     manufacturer: 'SEKO S.p.A.',
     defaultOrigin: 'Ý (Italy)',
     typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'PROMINENT',
+    aliases: ['PROMINENT'],
+    manufacturer: 'ProMinent GmbH',
+    defaultOrigin: 'Đức (Germany)',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'OBL',
+    aliases: ['OBL'],
+    manufacturer: 'OBL S.r.l. Metering Pumps',
+    defaultOrigin: 'Ý (Italy)',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'BLUE-WHITE',
+    aliases: ['BLUE-WHITE', 'BLUE WHITE'],
+    manufacturer: 'Blue-White Industries, Ltd.',
+    defaultOrigin: 'Mỹ (USA)',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'VIQUA',
+    aliases: ['VIQUA', 'STERILIGHT', 'TROJANUV'],
+    manufacturer: 'VIQUA (Trojan Technologies)',
+    defaultOrigin: 'Canada',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'AQUAPRO',
+    aliases: ['AQUAPRO', 'AQUA PRO'],
+    manufacturer: 'Aquapro Industrial Co., Ltd.',
+    defaultOrigin: 'Đài Loan (Taiwan)',
+    typicalCategories: ['09_auxiliary_equipment'],
+  },
+  {
+    brand: 'JACOBI',
+    aliases: ['JACOBI', 'AQUASORB'],
+    manufacturer: 'Jacobi Carbons AB',
+    defaultOrigin: 'Thụy Điển / Quốc tế',
+    typicalCategories: ['04_filter_media'],
+  },
+  {
+    brand: 'CALGON',
+    aliases: ['CALGON', 'CALGON CARBON'],
+    manufacturer: 'Calgon Carbon Corporation',
+    defaultOrigin: 'Mỹ (USA)',
+    typicalCategories: ['04_filter_media'],
   },
   {
     brand: 'CANPURE',
@@ -652,7 +904,7 @@ export const WATER_TREATMENT_REFERENCE_BRANDS: ReferenceBrandDef[] = [
   },
   {
     brand: 'CLACK',
-    aliases: ['CLACK', 'CLACK CORP'],
+    aliases: ['CLACK', 'CLACK CORP', 'BIRM', 'COROSEX', 'PYROLOX'],
     manufacturer: 'Clack Corporation',
     defaultOrigin: 'Mỹ (USA)',
     typicalCategories: ['04_filter_media', '06_control_valves'],
@@ -881,17 +1133,54 @@ export const VUTECH_INTERNAL_CATALOG: VutechCatalogProduct[] = [
     ],
   },
   {
+    id: 'cat-runxin-f65p1-64502',
+    sku: 'VT-VALVE-RX-F65P1',
+    brand: 'RUNXIN',
+    manufacturer: 'Wenzhou Runxin Manufacturing Machine Co., Ltd.',
+    model: 'F65P1 (64502)',
+    rawModelAliases: [
+      '64502(F65P1)',
+      '64502 (F65P1)',
+      'F65P1',
+      '64502',
+      '65P1',
+      'F65B1',
+      'F65B3',
+      'RX-F65P1',
+    ],
+    productName: 'Van Tự Động Làm Mềm Nước RUNXIN F65P1 (64502 - Có RS485)',
+    shortName: 'Van Tự Động Làm Mềm RUNXIN F65P1',
+    categoryId: '06_control_valves',
+    category: 'Van điều khiển',
+    subCategory: 'Van tự động làm mềm tích hợp truyền thông RS-485 (PLC Smart Softener Valve)',
+    material: 'Nhựa kỹ thuật ABS/PPO chịu áp, mặt đĩa van gốm Ceramic chống ăn mòn',
+    origin: 'Trung Quốc (Chính hãng RUNXIN)',
+    packaging: 'Hộp carton nguyên đai kèm Adapter, bộ hút muối & cổng tín hiệu RS-485',
+    applications: [
+      'Điều khiển tự động 5 chu trình làm mềm nước (Lọc - Rửa ngược - Hút muối - Rửa chậm - Cấp nước thùng muối)',
+      'Tích hợp cổng truyền thông RS-485 kết nối tủ PLC / Hệ thống điều khiển trung tâm',
+      'Phù hợp lắp đỉnh cột lọc Composite từ 6" đến 12" (Cột 0617, 0844, 1054, 1252)',
+    ],
+    specs: [
+      { name: 'Chức năng hoạt động', value: 'Tự động làm mềm theo thời gian (5 chu trình) + Truyền thông RS-485' },
+      { name: 'Lưu lượng làm việc', value: '2.0', unit: 'm³/giờ (2 tấn/giờ)' },
+      { name: 'Cổng Vào/Ra/Xả/Muối', value: 'Vào/Ra 3/4"M (Ø27) | Xả 1/2"M (Ø21) | Hút muối 3/8"M' },
+      { name: 'Cổ kết nối & Ống tâm', value: 'Cổ cột 2.5"-8NPSM | Ống trung tâm 1.05"OD (Ø27 mm)' },
+      { name: 'Cột lọc tương thích', value: '6" ~ 12" (Cột 0617 – 1252)' },
+    ],
+  },
+  {
     id: 'cat-runxin-f63b1',
     sku: 'VT-VALVE-RX-F63B1',
     brand: 'RUNXIN',
     manufacturer: 'Wenzhou Runxin Manufacturing Machine Co., Ltd.',
     model: 'F63B1',
-    rawModelAliases: ['F63B1', 'RX-F63B1', 'RUNXIN F63B1', 'F63C3'],
-    productName: 'Van Tự Động Làm Mềm Nước RUNXIN F63B1',
-    shortName: 'Van Tự Động RUNXIN F63B1',
+    rawModelAliases: ['F63B1', 'RX-F63B1', 'RUNXIN F63B1', 'F63C3', 'F63P1', '63502'],
+    productName: 'Van Tự Động Làm Mềm Nước RUNXIN F63B1 (4 m³/h)',
+    shortName: 'Van Tự Động Làm Mềm RUNXIN F63B1',
     categoryId: '06_control_valves',
     category: 'Van điều khiển',
-    subCategory: 'Van tự động làm mềm nước hoàn nguyên muối (Auto Softener Valve)',
+    subCategory: 'Van tự động làm mềm nước hoàn nguyên muối (Auto Softener Valve - 5 chu trình)',
     material: 'Nhựa kỹ thuật ABS/PPO cao cấp, đĩa van gốm Ceramic chống mài mòn',
     origin: 'Trung Quốc (Chính hãng RUNXIN)',
     packaging: 'Hộp carton nguyên đai kèm Adapter & bộ phụ kiện',
@@ -900,10 +1189,138 @@ export const VUTECH_INTERNAL_CATALOG: VutechCatalogProduct[] = [
       'Lắp cho cột lọc Composite từ 1054 đến 1865',
     ],
     specs: [
+      { name: 'Chức năng hoạt động', value: 'Tự động 5 chu trình làm mềm nước hoàn nguyên muối' },
       { name: 'Lưu lượng làm việc', value: '4.0', unit: 'm³/giờ' },
-      { name: 'Cổ kết nối cột lọc', value: '2.5" - 8NPSM (Ống trung tâm 26.7 mm)' },
-      { name: 'Chức năng van', value: 'Tự động 5 chu trình làm mềm theo lưu lượng/thời gian' },
-      { name: 'Nguồn điện Adapter', value: 'DC 12V – 1.5A' },
+      { name: 'Cổ kết nối & Ống tâm', value: 'Cổ cột 2.5"-8NPSM | Ống trung tâm 1.05"OD (Ø27 mm)' },
+      { name: 'Cổng Vào/Ra/Xả/Muối', value: 'Vào/Ra 1"F (Ø34) | Xả 1/2"M | Hút muối 3/8"M' },
+    ],
+  },
+  {
+    id: 'cat-runxin-f67c1',
+    sku: 'VT-VALVE-RX-F67C1',
+    brand: 'RUNXIN',
+    manufacturer: 'Wenzhou Runxin Manufacturing Machine Co., Ltd.',
+    model: 'F67C1',
+    rawModelAliases: ['F67C1', 'F67P1', 'F67B1', '67502', 'F71B1', 'F71P1'],
+    productName: 'Van Tự Động Sục Rửa Cột Lọc RUNXIN F67C1 (4 m³/h)',
+    shortName: 'Van Tự Động Sục Rửa RUNXIN F67C1',
+    categoryId: '06_control_valves',
+    category: 'Van điều khiển',
+    subCategory: 'Van tự động sục rửa cột lọc đa tầng (Auto Filter Valve - 3 chu trình)',
+    material: 'Nhựa kỹ thuật ABS/PPO chịu áp, đĩa van gốm Ceramic',
+    origin: 'Trung Quốc (Chính hãng RUNXIN)',
+    packaging: 'Hộp carton nguyên đai kèm Adapter 12V',
+    applications: [
+      'Tự động sục rửa 3 chu trình (Lọc - Rửa ngược Backwash - Rửa xuôi Fast Rinse)',
+      'Dùng cho cột lọc cặn đa tầng, cột than hoạt tính, cột khử sắt Mangan/Birm',
+    ],
+    specs: [
+      { name: 'Chức năng hoạt động', value: 'Tự động sục rửa cột lọc 3 chu trình theo thời gian' },
+      { name: 'Lưu lượng làm việc', value: '4.0', unit: 'm³/giờ' },
+      { name: 'Cổ kết nối & Ống tâm', value: 'Cổ cột 2.5"-8NPSM | Ống trung tâm 1.05"OD (Ø27 mm)' },
+      { name: 'Cổng Vào/Ra/Xả', value: 'Vào/Ra/Xả 1"F (Ren trong Ø34 mm)' },
+    ],
+  },
+  {
+    id: 'cat-clayson-min-230',
+    sku: 'VT-METER-CLS-MIN230',
+    brand: 'CLAYSON',
+    manufacturer: 'Quanzhou Clayson Automation Technology Co., Ltd.',
+    model: 'MIN-230',
+    rawModelAliases: ['MIN-230', 'MIN230', 'TDS TESTER MIN-230', 'CLAYSON MIN-230'],
+    productName: 'Bộ Đo & Giám Sát TDS Trực Tuyến CLAYSON MIN-230',
+    shortName: 'Bộ Đo TDS Trực Tuyến CLAYSON MIN-230',
+    categoryId: '09_auxiliary_equipment',
+    category: 'Thiết bị phụ trợ',
+    subCategory: 'Cảm biến & Bộ đo TDS / Độ dẫn điện (Conductivity / TDS / Resistivity Tester)',
+    material: 'Vỏ nhựa kỹ thuật ABS chống nhiễu lắp mặt tủ điện, đầu dò điện cực tiêu chuẩn',
+    origin: 'Trung Quốc (Quanzhou Clayson Automation)',
+    packaging: 'Hộp carton kèm cảm biến điện cực C=1.0, dây cáp & ngàm kẹp tủ điện',
+    applications: [
+      'Đo và hiển thị liên tục chỉ số tổng chất rắn hòa tan (TDS - ppm) nước thành phẩm hệ thống RO',
+      'Lắp đặt trực tiếp trên mặt tủ điện điều khiển dây chuyền lọc nước tinh khiết RO / UF',
+    ],
+    specs: [
+      { name: 'Chức năng hoạt động', value: 'Đo & giám sát liên tục chỉ số TDS nước lọc RO trực tuyến' },
+      { name: 'Dải đo & Hằng số điện cực', value: '0 ~ 2000 ppm (Điện cực C = 1.0 cm⁻¹)' },
+      { name: 'Nguồn điện cấp', value: 'AC 110 ~ 240V (50/60 Hz)' },
+      { name: 'Kiểu lắp đặt & Hiển thị', value: 'Màn hình LED số lắp mặt tủ Panel 48×96 mm' },
+    ],
+  },
+  {
+    id: 'cat-create-cm-230',
+    sku: 'VT-METER-CRT-CM230',
+    brand: 'CREATE',
+    manufacturer: 'Beijing Create Instrumentation Technology Co., Ltd.',
+    model: 'CM-230',
+    rawModelAliases: ['CM-230', 'CM230', 'CCT-3320V', 'CCT-3320', 'TDS-230'],
+    productName: 'Bộ Đo Độ Dẫn Điện & TDS Trực Tuyến CREATE CM-230',
+    shortName: 'Bộ Đo Độ Dẫn Điện CREATE CM-230',
+    categoryId: '09_auxiliary_equipment',
+    category: 'Thiết bị phụ trợ',
+    subCategory: 'Cảm biến & Bộ đo TDS / Độ dẫn điện (Conductivity / TDS / Resistivity Tester)',
+    material: 'Vỏ ABS công nghiệp chuẩn Panel, điện cực đo độ dẫn bù nhiệt tự động',
+    origin: 'Trung Quốc',
+    packaging: 'Hộp carton nguyên bộ kèm điện cực & phụ kiện gá tủ',
+    applications: [
+      'Giám sát trực tuyến độ dẫn điện (µS/cm) hoặc TDS (ppm) nước đầu ra hệ thống RO công nghiệp',
+    ],
+    specs: [
+      { name: 'Chức năng hoạt động', value: 'Đo & hiển thị liên tục Độ dẫn điện (µS/cm) / TDS trực tuyến' },
+      { name: 'Dải đo kỹ thuật', value: '0 ~ 2000 µS/cm (Điện cực C = 1.0 cm⁻¹)' },
+      { name: 'Nguồn điện cấp', value: 'AC 220V ±10% (50/60 Hz)' },
+    ],
+  },
+  {
+    id: 'cat-cnp-cdlf-pump',
+    sku: 'VT-PUMP-CNP-CDLF',
+    brand: 'CNP',
+    manufacturer: 'CNP Nanfang Pump Industry Co., Ltd.',
+    model: 'CDLF 4-16',
+    rawModelAliases: ['CDLF4-16', 'CDLF 4-16', 'CDLF 2-15', 'CDLF 8-10', 'CDLF'],
+    productName: 'Bơm Trục Đứng Cao Áp RO Inox CNP CDLF 4-16',
+    shortName: 'Bơm Trục Đứng Cao Áp CNP CDLF 4-16',
+    categoryId: '09_auxiliary_equipment',
+    category: 'Thiết bị phụ trợ',
+    subCategory: 'Bơm trục đứng cao áp RO (CNP / Grundfos / Shimge / Ebara)',
+    material: 'Buồng bơm và cánh bơm bằng Inox SUS304 / SUS316 chống ăn mòn',
+    origin: 'Trung Quốc (Chính hãng CNP)',
+    packaging: 'Thùng gỗ bảo vệ tiêu chuẩn nhà máy',
+    applications: [
+      'Bơm tăng áp lực cao đẩy nước qua màng lọc RO công nghiệp 4040 / 8040',
+      'Bơm cấp nước sạch áp cao cho hệ thống UF, EDI, nồi hơi công nghiệp',
+    ],
+    specs: [
+      { name: 'Chức năng hoạt động', value: 'Bơm ly tâm trục đứng đa tầng cánh tạo áp cao cho màng RO' },
+      { name: 'Lưu lượng & Cột áp định mức', value: 'Lưu lượng 4 m³/giờ | Cột áp 120 m' },
+      { name: 'Vật liệu buồng & cánh bơm', value: 'Inox SUS 304 đúc dập chính xác' },
+      { name: 'Điện áp & Công suất', value: '380V / 3 Pha / 50Hz – 2.2 kW' },
+    ],
+  },
+  {
+    id: 'cat-seko-akl-603',
+    sku: 'VT-PUMP-SEKO-AKL603',
+    brand: 'SEKO',
+    manufacturer: 'SEKO S.p.A.',
+    model: 'AKL 603',
+    rawModelAliases: ['AKL603', 'AKL 603', 'AKS 603', 'AKL 800', 'AKS 800', 'TEKNA EVO'],
+    productName: 'Bơm Định Lượng Hóa Chất Điện Tử SEKO AKL 603',
+    shortName: 'Bơm Định Lượng SEKO AKL 603',
+    categoryId: '09_auxiliary_equipment',
+    category: 'Thiết bị phụ trợ',
+    subCategory: 'Bơm định lượng hóa chất (Seko / Prominent / OBL / Blue-White)',
+    material: 'Đầu bơm PVDF, màng bơm PTFE (Teflon) kháng mọi hóa chất ăn mòn',
+    origin: 'Ý (Italy - Chính hãng SEKO)',
+    packaging: 'Hộp carton nguyên đai kèm van hút, van châm, dây dẫn & cảm biến mức',
+    applications: [
+      'Châm hóa chất chống cáu cặn (Antiscalant) bảo vệ màng RO công nghiệp',
+      'Châm Clo khử trùng, hóa chất nâng/hạ pH, PAC keo tụ trong xử lý nước',
+    ],
+    specs: [
+      { name: 'Chức năng hoạt động', value: 'Định lượng chính xác lưu lượng hóa chất châm vào đường ống' },
+      { name: 'Lưu lượng & Áp suất châm', value: '4 – 8 Lít/giờ (Áp suất 2 – 12 bar)' },
+      { name: 'Vật liệu đầu bơm & Màng', value: 'Đầu PVDF / Màng PTFE kháng axit-kiềm' },
+      { name: 'Nguồn điện cấp', value: 'AC 100 ~ 240V (50/60 Hz) – 20W' },
     ],
   },
   {
@@ -925,6 +1342,7 @@ export const VUTECH_INTERNAL_CATALOG: VutechCatalogProduct[] = [
       'Sản xuất nước siêu tinh khiết cho ngành dược phẩm, vi điện tử, xi mạ, lò hơi áp lực cao',
     ],
     specs: [
+      { name: 'Chức năng hoạt động', value: 'Khử khoáng điện tử liên tục sản xuất nước siêu tinh khiết' },
       { name: 'Lưu lượng nước siêu tinh khiết', value: '2.0', unit: 'm³/giờ' },
       { name: 'Điện trở suất nước đầu ra', value: '≥ 15 – 18', unit: 'MΩ·cm' },
       { name: 'Tỷ lệ thu hồi nước', value: '90 – 95', unit: '%' },
@@ -982,6 +1400,189 @@ export const VUTECH_INTERNAL_CATALOG: VutechCatalogProduct[] = [
     ],
   },
 ];
+
+/**
+ * Bộ giải mã tự động Chức năng vận hành & Thông số kỹ thuật tiêu chuẩn của mọi dòng Van RUNXIN
+ * từ mã hiệu (F56, F63, F64, F65, F67, F68, F69, F71, F74, F75, F77, F78, F82, F96, F99, F112...)
+ * và bảng thông số tiếng Trung/Anh trên ảnh sản phẩm.
+ */
+export function inferRunxinValveFunctionalProfile(rawText: string): {
+  modelCode: string;
+  rawModel: string;
+  normalizedModel: string;
+  factoryCode: string;
+  valveFunction: string;
+  operationalFunction: string;
+  subCategory: string;
+  flowRate: string;
+  inletOutlet: string;
+  drainPort: string;
+  brinePort: string;
+  baseThread: string;
+  riserPipe: string;
+  tankRange: string;
+  hasRs485: boolean;
+  isSoftener: boolean;
+  isManual: boolean;
+  applications: string[];
+  specs: Array<{ name: string; value: string; unit?: string }>;
+} | null {
+  const upper = rawText.toUpperCase();
+  const compositeMatch = upper.match(/\b(6\d{4})\s*\(\s*(F\d{2,3}[A-Z]\d?)\s*\)/);
+  const directFMatch = upper.match(
+    /\b(F(?:56|63|64|65|67|68|69|70|71|74|75|77|78|79|82|96|99|107|109|111|112|116|133|134)[A-Z]\d?)\b/,
+  );
+  const ledShortMatch = upper.match(/\b(63|65|67|68|71|74|77|78)[ABCP][13]\b/);
+
+  const fCode = compositeMatch?.[2] || directFMatch?.[1] || (ledShortMatch ? `F${ledShortMatch[0]}` : '');
+  if (!fCode) return null;
+
+  const factoryCode = compositeMatch?.[1] || (fCode === 'F65P1' && upper.includes('64502') ? '64502' : '');
+  const prefixMatch = fCode.match(/^F(\d{2,3})([A-Z])(\d?)$/);
+  const seriesNum = prefixMatch?.[1] || '';
+  const bodyLetter = prefixMatch?.[2] || '';
+  const modeDigit = prefixMatch?.[3] || '';
+
+  const hasRs485 =
+    bodyLetter === 'P' ||
+    upper.includes('485') ||
+    rawText.includes('带485通讯') ||
+    upper.includes('RS-485') ||
+    upper.includes('RS485');
+
+  const isManual = seriesNum === '56' || seriesNum === '64';
+  const isSoftener = ['63', '64', '65', '68', '69', '70', '74', '77', '78', '79', '82', '96', '116'].includes(
+    seriesNum,
+  );
+
+  const regenTypeLabel = isManual
+    ? 'Vận hành tay gạt cơ học'
+    : modeDigit === '3' || rawText.includes('流量型')
+      ? 'theo lưu lượng nước (Flow Meter Type)'
+      : 'theo thời gian cài đặt (Time Clock Type)';
+
+  const rs485Suffix = hasRs485 ? ' + Cổng truyền thông RS-485' : '';
+
+  const valveFunction = isManual
+    ? isSoftener
+      ? 'Van cơ 5 ngả làm mềm nước & hút muối hoàn nguyên hạt Cation'
+      : 'Van cơ 3 ngả sục rửa cột lọc đa tầng (Lọc - Rửa ngược - Rửa xuôi)'
+    : isSoftener
+      ? `Tự động 5 chu trình làm mềm nước ${regenTypeLabel}${rs485Suffix}`
+      : `Tự động 3 chu trình sục rửa cột lọc ${regenTypeLabel}${rs485Suffix}`;
+
+  const subCategory = isManual
+    ? isSoftener
+      ? 'Van cơ 5 ngả hút muối làm mềm (Manual Softener Valve)'
+      : 'Van cơ 3 ngả sục rửa cột lọc (Manual Filter Valve)'
+    : hasRs485
+      ? 'Van tự động làm mềm tích hợp truyền thông RS-485 (PLC Smart Softener Valve)'
+      : isSoftener
+        ? 'Van tự động làm mềm nước hoàn nguyên muối (Auto Softener Valve - 5 chu trình)'
+        : 'Van tự động sục rửa cột lọc đa tầng (Auto Filter Valve - 3 chu trình)';
+
+  // Tra cứu lưu lượng định mức chuẩn theo series Runxin hoặc chữ đọc được trên ảnh (2吨/小时)
+  const seriesFlowMap: Record<string, string> = {
+    '56': bodyLetter === 'B' ? '2.0 m³/giờ' : bodyLetter === 'D' ? '10.0 m³/giờ' : '4.0 m³/giờ',
+    '63': '4.0 m³/giờ (4 tấn/giờ)',
+    '64': bodyLetter === 'B' ? '2.0 m³/giờ' : '4.0 m³/giờ',
+    '65': '2.0 m³/giờ (2 tấn/giờ)',
+    '67': '4.0 m³/giờ (4 tấn/giờ)',
+    '68': '6.0 m³/giờ (6 tấn/giờ)',
+    '69': '2.0 m³/giờ (2 tấn/giờ)',
+    '71': '2.0 m³/giờ (2 tấn/giờ)',
+    '74': '10.0 m³/giờ (10 tấn/giờ)',
+    '75': '10.0 m³/giờ (10 tấn/giờ)',
+    '77': '18.0 m³/giờ (18 tấn/giờ)',
+    '78': '40.0 m³/giờ (40 tấn/giờ)',
+    '79': '1.0 m³/giờ',
+    '82': '5.0 m³/giờ',
+    '96': '20.0 m³/giờ',
+    '99': '20.0 m³/giờ',
+    '111': '6.0 m³/giờ',
+    '112': '35.0 m³/giờ',
+    '116': '4.0 m³/giờ',
+  };
+  const chineseTonMatch = rawText.match(/(\d+(?:\.\d+)?)\s*吨/);
+  const flowRate = chineseTonMatch
+    ? `${chineseTonMatch[1]}.0`.replace(/\.0\.0/, '.0') + ` m³/giờ (${chineseTonMatch[1]} tấn/giờ)`
+    : seriesFlowMap[seriesNum] || '4.0 m³/giờ';
+
+  const is2TonSeries = ['65', '69', '71', '64B', '56B'].includes(seriesNum) || (seriesNum === '64' && bodyLetter === 'B');
+  const isLargeSeries = ['74', '75', '77', '78', '96', '99', '112'].includes(seriesNum);
+
+  const inletOutlet = rawText.includes('3/4') || is2TonSeries
+    ? '3/4"M (Ren ngoài Ø27 mm)'
+    : isLargeSeries
+      ? '2"M / DN50 – DN80'
+      : '1"F / 1"M (Ø34 mm)';
+  const drainPort = rawText.includes('1/2') || is2TonSeries
+    ? '1/2"M (Ren ngoài Ø21 mm)'
+    : isLargeSeries
+      ? '1.5"M / 2"M'
+      : '1/2"M hoặc 1"F';
+  const brinePort = isSoftener ? '3/8"M (Ống hút muối Ø10/Ø16)' : '';
+  const baseThread = rawText.includes('4"-8UN') || isLargeSeries ? '4"-8UN hoặc Mặt bích' : '2.5"-8NPSM';
+  const riserPipe = isLargeSeries ? '1.9"OD (Ø50 mm)' : '1.05"OD (Ø27 mm)';
+  const tankRange = rawText.includes('6"~12"') || is2TonSeries
+    ? '6" ~ 12" (Cột 0617 đến 1252)'
+    : isLargeSeries
+      ? '18" ~ 48" (Cột 1865 đến 4872)'
+      : '8" ~ 16" (Cột 0844 đến 1665)';
+
+  const normalizedModel = factoryCode ? `${fCode} (${factoryCode})` : fCode;
+  const rawModel = factoryCode ? `${factoryCode}(${fCode})` : fCode;
+
+  const applications = isSoftener
+    ? [
+        'Tự động điều khiển 5 chu trình làm mềm nước cứng (Lọc - Rửa ngược - Hút muối - Xả chậm - Cấp nước bồn muối)',
+        'Hệ thống làm mềm nước cấp lò hơi, tiền xử lý RO và dây chuyền lọc nước công nghiệp',
+        ...(hasRs485 ? ['Kết nối tủ điều khiển trung tâm PLC/SCADA qua truyền thông RS-485'] : []),
+      ]
+    : [
+        'Tự động điều khiển 3 chu trình sục rửa cột lọc đa tầng (Lọc - Rửa ngược - Rửa xuôi)',
+        'Cột lọc cát thạch anh, than hoạt tính, hạt khử sắt mangan trong hệ thống tiền xử lý nước',
+      ];
+
+  const specs: Array<{ name: string; value: string; unit?: string }> = [
+    { name: 'Chức năng hoạt động', value: valveFunction },
+    { name: 'Lưu lượng định mức', value: flowRate },
+    {
+      name: 'Cổng Vào/Ra & Xả',
+      value: `Vào/Ra ${inletOutlet.split(' ')[0]} · Xả ${drainPort.split(' ')[0]}${brinePort ? ` · Hút muối ${brinePort.split(' ')[0]}` : ''}`,
+    },
+    {
+      name: 'Cổ bồn & Ống trung tâm',
+      value: `${baseThread} · Ống ${riserPipe} (Cột ${tankRange.split('(')[0].trim()})`,
+    },
+    {
+      name: 'Kiểu lắp & Truyền thông',
+      value: `Lắp đỉnh (Top Mount)${hasRs485 ? ' · Cổng RS-485' : ''}`,
+    },
+  ];
+
+  return {
+    modelCode: normalizedModel,
+    rawModel,
+    normalizedModel,
+    factoryCode,
+    valveFunction,
+    operationalFunction: valveFunction,
+    subCategory,
+    flowRate,
+    inletOutlet,
+    drainPort,
+    brinePort,
+    baseThread,
+    riserPipe,
+    tankRange,
+    hasRs485,
+    isSoftener,
+    isManual,
+    applications,
+    specs,
+  };
+}
 
 export function getCategoryDefById(id: WaterTreatmentCategoryId): WaterTreatmentCategoryDef {
   return (

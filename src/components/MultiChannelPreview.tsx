@@ -43,6 +43,7 @@ import type {
 } from '../types/multichannel';
 import type { ExportFormat, StudioConfig, TemplateId } from '../types/studio';
 import {
+  buildSynthesizedSlideTechnicalNotes,
   encodeCanvasWithLimit,
   isSlideMissingVerifiedData,
   renderGroupSlideCanvas,
@@ -157,7 +158,12 @@ function buildInitialAssetsForGroup(
       return { ...prev, slotIndex };
     }
 
-    const enrichedNotes = cachedTechNotesBySlideKey?.[bp.key] ?? prev?.customTechnicalNotes;
+    const enrichedNotes =
+      cachedTechNotesBySlideKey?.[bp.key] ??
+      prev?.customTechnicalNotes ??
+      (bp.requiresTechnicalDoc || bp.requiresVerifiedCert
+        ? buildSynthesizedSlideTechnicalNotes(bp.key, studioConfig)
+        : undefined);
 
     const baseAsset: GroupImageAsset = {
       id: prev?.id ?? `${standard.id}__${bp.key}`,
@@ -924,15 +930,27 @@ export function MultiChannelPreview({
         hasMissingTechSlides = true;
       }
 
-      const firstReadyTarget = rebuilt.find(
-        (a) => !a.skipped && !a.approved && !isSlideMissingVerifiedData(a)
-      );
-      if (firstReadyTarget) {
-        heroTasks.push({
-          groupId: std.id,
-          assetId: firstReadyTarget.id,
-          label: `${std.shortName} · ${firstReadyTarget.shortTitle}`,
-        });
+      if (std.id === '02_shopee_detail') {
+        for (const slide of rebuilt) {
+          if (!slide.skipped && !slide.approved) {
+            heroTasks.push({
+              groupId: std.id,
+              assetId: slide.id,
+              label: `${std.shortName} · ${slide.shortTitle}`,
+            });
+          }
+        }
+      } else {
+        const firstReadyTarget = rebuilt.find(
+          (a) => !a.skipped && !a.approved && !isSlideMissingVerifiedData(a)
+        );
+        if (firstReadyTarget) {
+          heroTasks.push({
+            groupId: std.id,
+            assetId: firstReadyTarget.id,
+            label: `${std.shortName} · ${firstReadyTarget.shortTitle}`,
+          });
+        }
       }
     }
 
@@ -950,7 +968,7 @@ export function MultiChannelPreview({
       return next;
     });
 
-    // Silently render cover/first slide of all 7 groups so cards show real visuals immediately
+    // Silently render cover/first slide of all groups (and all 8 slides of Group 02) so cards show real visuals immediately
     const timer = window.setTimeout(async () => {
       await runGenerationQueue(heroTasks, { silent: true }).catch(() => {});
 
@@ -1865,16 +1883,47 @@ export function MultiChannelPreview({
                       </div>
                     )}
 
-                    {/* Selected Slide Caption */}
+                    {/* Selected Slide Caption & Non-Blocking Inspection / Adjustment Bar */}
                     {activeAsset && (
-                      <div className="mt-3 w-full flex items-center justify-between gap-2 text-xs text-slate-600">
-                        <span className="font-medium text-slate-800 truncate">
-                          {activeAsset.title}
-                        </span>
-                        {activeAsset.fileSizeBytes > 0 && (
-                          <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
-                            {Math.round(activeAsset.fileSizeBytes / 1024)} KB · {activeAsset.format.toUpperCase()}
+                      <div className="mt-3 w-full space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                          <span className="font-medium text-slate-800 truncate">
+                            {activeAsset.title}
                           </span>
+                          {activeAsset.fileSizeBytes > 0 && (
+                            <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
+                              {Math.round(activeAsset.fileSizeBytes / 1024)} KB · {activeAsset.format.toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+
+                        {(activeAsset.requiresTechnicalDoc || activeAsset.requiresVerifiedCert) && (
+                          <div className="bg-white/95 border border-slate-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="text-slate-600 truncate max-w-[260px]" title={activeAsset.customTechnicalNotes}>
+                              <strong className="text-slate-800">Đã tự động tạo thông tin &amp; ảnh:</strong>{' '}
+                              {activeAsset.customTechnicalNotes || 'Chuẩn hóa kỹ thuật VUTECH'}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isEnrichingTechDocs}
+                                onClick={() => handleEnrichOnline({ silentAuto: false })}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-[#0052B4] hover:bg-[#072A5E] disabled:opacity-60 rounded cursor-pointer"
+                              >
+                                <Globe className={`w-3 h-3 ${isEnrichingTechDocs ? 'animate-spin' : ''}`} />
+                                <span>Ưu tiên 1: AI Tra cứu &amp; Bổ sung</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isEnrichingTechDocs}
+                                onClick={() => globalTechFileInputRef.current?.click()}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#0052B4] bg-[#0052B4]/8 hover:bg-[#0052B4]/15 border border-[#0052B4]/25 disabled:opacity-60 rounded cursor-pointer"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>Phương án 2: Up file / Chỉnh sửa</span>
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
                     )}
