@@ -24,6 +24,7 @@ import {
   Sparkles,
   Square,
   XCircle,
+  Languages,
 } from 'lucide-react';
 import {
   createDefaultGroupSettings,
@@ -67,6 +68,7 @@ interface MultiChannelPreviewProps {
   exportFormat: ExportFormat;
   onUpdateConfig?: (patch: Partial<StudioConfig>) => void;
   onOpenInEditor: (patch: Partial<StudioConfig>) => void;
+  onOpenImageTranslator?: () => void;
 }
 
 function buildInitialAssetsForGroup(
@@ -362,6 +364,7 @@ export function MultiChannelPreview({
   onSelectBatchItem,
   onUpdateConfig,
   onOpenInEditor,
+  onOpenImageTranslator,
 }: MultiChannelPreviewProps) {
   const [registry, setRegistry] = useState<PlatformStandardEntry[]>(() => loadPlatformRegistry());
   const [settingsByGroup, setSettingsByGroup] = useState<Record<DesignGroupId, GroupRuntimeSettings>>(() =>
@@ -1284,8 +1287,48 @@ export function MultiChannelPreview({
           </div>
         </div>
 
-        {/* Two Primary Header Buttons as Required */}
+        {/* Two Primary Header Buttons + Quick Access to AI Image Translation */}
         <div className="flex flex-wrap items-center gap-2.5">
+          {config.localizedImageUrl && config.originalUntranslatedImageUrl && onUpdateConfig && (
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({ sourceImageUrl: config.originalUntranslatedImageUrl })
+                }
+                className={`px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${
+                  config.sourceImageUrl === config.originalUntranslatedImageUrl
+                    ? 'bg-white text-[#0052B4] shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                Dùng Ảnh gốc
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ sourceImageUrl: config.localizedImageUrl })}
+                className={`px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${
+                  config.sourceImageUrl === config.localizedImageUrl
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                Dùng Ảnh Việt hóa
+              </button>
+            </div>
+          )}
+
+          {onOpenImageTranslator && (
+            <button
+              type="button"
+              onClick={onOpenImageTranslator}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold text-white bg-[#072A5E] hover:bg-[#0052B4] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Languages className="w-4 h-4 text-[#38BDF8]" />
+              <span>AI Dịch &amp; Việt hóa ảnh</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleGenerateSelectedGroups}

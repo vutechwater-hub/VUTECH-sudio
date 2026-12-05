@@ -10,6 +10,8 @@ import {
   MAX_BATCH_IMAGES,
   SAMPLE_PRODUCTS,
 } from './constants/vutech';
+import { containsChineseCharacters } from './constants/waterTreatmentTranslationDictionary';
+import type { MultiChannelLocalizationApplyConfig } from './types/imageTranslation';
 import type {
   AiGeneratedItem,
   BatchProductItem,
@@ -26,6 +28,8 @@ import {
   recommendAspectRatioForSubject,
   renderThumbnailDataUrl,
 } from './utils/canvasRenderer';
+import { detectAndTranslateChineseImagePipeline } from './utils/imageTranslationEngine';
+import { renderNonDestructiveLocalizedComposite } from './utils/nonDestructiveLocalizationRenderer';
 import {
   applyRecognitionRecordToStudioConfig,
   runSmartProductRecognitionPipeline,
@@ -67,7 +71,11 @@ function createInitialBatchItem(): BatchProductItem {
   return {
     id: 'sample-default',
     isSample: true,
-    config: { ...DEFAULT_STUDIO_CONFIG, specs: [...DEFAULT_STUDIO_CONFIG.specs] as [string, string, string] },
+    config: {
+      ...DEFAULT_STUDIO_CONFIG,
+      originalUntranslatedImageUrl: DEFAULT_STUDIO_CONFIG.sourceImageUrl,
+      specs: [...DEFAULT_STUDIO_CONFIG.specs] as [string, string, string],
+    },
     status: 'idle',
     statusMessage: null,
   };
@@ -91,6 +99,8 @@ function readFileAsDataUrl(file: File): Promise<{ dataUrl: string; cleanName: st
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('studio');
+  const [aiInitialSubTab, setAiInitialSubTab] = useState<'translate' | 'scene'>('translate');
+  const [autoTranslateBatch, setAutoTranslateBatch] = useState<boolean>(false);
   const [batchItems, setBatchItems] = useState<BatchProductItem[]>(() => [createInitialBatchItem()]);
   const [activeItemId, setActiveItemId] = useState<string>('sample-default');
   const [syncBatchLayout, setSyncBatchLayout] = useState<boolean>(true);
@@ -243,10 +253,14 @@ export default function App() {
 
     const isErrorStatus = record.recognitionStatus === 'ERROR' || Boolean(record.apiError);
     const confidencePct = Math.round(record.confidence * 100);
+    const visibleTextJoined = (record.visibleText || []).join('\n');
+    const hasChineseInOcr = containsChineseCharacters(visibleTextJoined);
 
     const statusMessage = isErrorStatus
       ? `${record.apiError?.title || 'Cảnh báo kết nối API'} — Hệ thống đã kích hoạt bộ phân tích dự phòng. Bạn có thể chọn "Đối chiếu danh mục" bên dưới để nạp thông số chuẩn VUTECH.`
-      : `Đã nhận diện [${record.category}] → "${record.productName}" (Độ tin cậy: ${confidencePct}%${fromCache ? ' · Từ bộ nhớ đệm' : ''}).`;
+      : `Đã nhận diện [${record.category}] → "${record.productName}" (Độ tin cậy: ${confidencePct}%${fromCache ? ' · Từ bộ nhớ đệm' : ''})${hasChineseInOcr ? ' · Phát hiện tiếng Trung Quốc trong ảnh' : ''}.`;
+
+    let updatedConfigForAutoTranslate: StudioConfig | null = null;
 
     setBatchItems((prev) =>
       prev.map((item) => {
@@ -255,18 +269,64 @@ export default function App() {
           respectLocks: true,
           subjectBox: nextSubjectBox,
         });
+        const nextCfg: StudioConfig = {
+          ...updatedConfig,
+          originalUntranslatedImageUrl:
+            item.config.originalUntranslatedImageUrl || item.config.sourceImageUrl,
+          chineseDetectionState: {
+            detected: hasChineseInOcr,
+            sampleTexts: hasChineseInOcr
+              ? (record.visibleText || [])
+                  .filter((l: string) => containsChineseCharacters(l))
+                  .slice(0, 5)
+              : [],
+            promptDismissed: item.config.chineseDetectionState?.promptDismissed ?? false,
+          },
+          autoFrameSubject: true,
+          recommendedAspectRatio,
+        };
+        updatedConfigForAutoTranslate = nextCfg;
         return {
           ...item,
           status: isErrorStatus ? 'error' : 'done',
           statusMessage,
-          config: {
-            ...updatedConfig,
-            autoFrameSubject: true,
-            recommendedAspectRatio,
-          },
+          config: nextCfg,
         };
       })
     );
+
+    // Nếu người dùng đã bật "Tự động dịch các ảnh tiếp theo trong đợt hiện tại" và ảnh có tiếng Trung:
+    // Tạo sẵn phiên bản ảnh Việt hóa không phá hủy (localizedImageUrl) trong khi vẫn bảo toàn originalUntranslatedImageUrl
+    if (autoTranslateBatch && hasChineseInOcr && updatedConfigForAutoTranslate) {
+      try {
+        const project = await detectAndTranslateChineseImagePipeline({
+          itemId,
+          config: updatedConfigForAutoTranslate,
+          bypassCache: false,
+        });
+        if (project.regions.length > 0 && project.localizedImageDataUrl) {
+          setBatchItems((prev) =>
+            prev.map((item) =>
+              item.id === itemId
+                ? {
+                    ...item,
+                    config: {
+                      ...item.config,
+                      originalUntranslatedImageUrl:
+                        item.config.originalUntranslatedImageUrl || imageUrl,
+                      localizedImageUrl: project.localizedImageDataUrl,
+                      sourceImageUrl: project.localizedImageDataUrl || item.config.sourceImageUrl,
+                      translationProject: project,
+                    },
+                  }
+                : item
+            )
+          );
+        }
+      } catch {
+        // Keep original image untouched on auto-translation error
+      }
+    }
   };
 
   /**
@@ -298,6 +358,7 @@ export default function App() {
     const { record, subjectBox } = result;
     const isErrorStatus = record.recognitionStatus === 'ERROR' || Boolean(record.apiError);
     const confidencePct = Math.round(record.confidence * 100);
+    const hasChineseInOcr = containsChineseCharacters((record.visibleText || []).join('\n'));
 
     setBatchItems((prev) =>
       prev.map((item) => {
@@ -311,7 +372,20 @@ export default function App() {
           statusMessage: isErrorStatus
             ? `${record.apiError?.title || 'Lỗi API'} — Vui lòng kiểm tra hoặc chọn Đối chiếu danh mục.`
             : `Chế độ A (${itemsToMerge.length} góc chụp): Đã hợp nhất hồ sơ "${record.productName}" (Độ tin cậy ${confidencePct}%).`,
-          config: updatedConfig,
+          config: {
+            ...updatedConfig,
+            originalUntranslatedImageUrl:
+              item.config.originalUntranslatedImageUrl || item.config.sourceImageUrl,
+            chineseDetectionState: {
+              detected: hasChineseInOcr,
+              sampleTexts: hasChineseInOcr
+                ? (record.visibleText || [])
+                    .filter((l: string) => containsChineseCharacters(l))
+                    .slice(0, 5)
+                : [],
+              promptDismissed: item.config.chineseDetectionState?.promptDismissed ?? false,
+            },
+          },
         };
       })
     );
@@ -370,6 +444,10 @@ export default function App() {
       config: {
         ...baseStyle,
         sourceImageUrl: entry.dataUrl,
+        originalUntranslatedImageUrl: entry.dataUrl,
+        localizedImageUrl: undefined,
+        translationProject: undefined,
+        chineseDetectionState: undefined,
         sourceImageName: entry.cleanName,
         productName: 'Đang nhận diện sản phẩm...',
         category: 'ĐANG PHÂN LOẠI...',
@@ -456,6 +534,16 @@ export default function App() {
               config: {
                 ...item.config,
                 sourceImageUrl: found.imageUrl,
+                originalUntranslatedImageUrl: found.imageUrl,
+                localizedImageUrl: undefined,
+                translationProject: undefined,
+                chineseDetectionState: {
+                  detected: containsChineseCharacters(
+                    (found.recognitionRecord?.visibleText || []).join(' ')
+                  ),
+                  sampleTexts: [],
+                  promptDismissed: false,
+                },
                 sourceImageName: found.label,
                 productName: found.productName,
                 modelCode: found.modelCode,
@@ -514,9 +602,11 @@ export default function App() {
       await runMultiAngleSingleProductAnalysis(batchItems);
       return;
     }
+    const rawSource =
+      activeItem.config.originalUntranslatedImageUrl || activeItem.config.sourceImageUrl;
     await runProductAnalysisForItem(
       activeItem.id,
-      activeItem.config.sourceImageUrl,
+      rawSource,
       activeItem.config.sourceImageName,
       {
         bypassCache: options?.bypassCache ?? true,
@@ -534,7 +624,7 @@ export default function App() {
       batchItems.map((item) =>
         runProductAnalysisForItem(
           item.id,
-          item.config.sourceImageUrl,
+          item.config.originalUntranslatedImageUrl || item.config.sourceImageUrl,
           item.config.sourceImageName,
           { bypassCache: true }
         )
@@ -670,6 +760,71 @@ export default function App() {
     setActiveTab('studio');
   };
 
+  /**
+   * MỤC XVII: Đồng bộ kết quả Việt hóa sang Tab Thiết kế ảnh & Quy chuẩn Đa kênh (7 Nhóm)
+   */
+  const handleApplyLocalizedToStudioAndChannels = (params: {
+    localizedImageUrl: string;
+    originalImageUrl: string;
+    applyConfig: MultiChannelLocalizationApplyConfig;
+    navigateToTab?: 'studio' | 'channels';
+  }) => {
+    const { localizedImageUrl, originalImageUrl, applyConfig, navigateToTab } = params;
+    const originalUrl =
+      originalImageUrl || config.originalUntranslatedImageUrl || config.sourceImageUrl;
+
+    if (applyConfig.mode === 'use-original') {
+      updateConfig({
+        originalUntranslatedImageUrl: originalUrl,
+        localizedImageUrl,
+        sourceImageUrl: originalUrl,
+      });
+    } else if (applyConfig.mode === 'use-localized') {
+      updateConfig({
+        originalUntranslatedImageUrl: originalUrl,
+        localizedImageUrl,
+        sourceImageUrl: localizedImageUrl,
+      });
+    } else if (applyConfig.mode === 'use-both') {
+      // Tạo hoặc cập nhật 2 phiên bản song song (Ảnh gốc + Ảnh Việt hóa) trong danh sách đợt nếu còn slot
+      updateConfig({
+        originalUntranslatedImageUrl: originalUrl,
+        localizedImageUrl,
+        sourceImageUrl: localizedImageUrl,
+      });
+      setBatchItems((prev) => {
+        if (prev.length >= MAX_BATCH_IMAGES) return prev;
+        const cloneId = `${activeItem.id}-orig`;
+        if (prev.some((it) => it.id === cloneId)) return prev;
+        const origCopy: BatchProductItem = {
+          ...activeItem,
+          id: cloneId,
+          config: {
+            ...activeItem.config,
+            originalUntranslatedImageUrl: originalUrl,
+            localizedImageUrl,
+            sourceImageUrl: originalUrl,
+            sourceImageName: `${activeItem.config.sourceImageName} (Ảnh gốc)`,
+          },
+        };
+        return [...prev, origCopy];
+      });
+    }
+
+    if (navigateToTab) {
+      setActiveTab(navigateToTab);
+    } else if (applyConfig.targetScope === 'all-groups') {
+      setActiveTab('channels');
+    } else {
+      setActiveTab('studio');
+    }
+  };
+
+  const handleOpenImageTranslator = () => {
+    setAiInitialSubTab('translate');
+    setActiveTab('ai');
+  };
+
   const handleQuickExportTopBar = () => {
     if (batchItems.length > 1) {
       void handleExportBatch();
@@ -716,8 +871,14 @@ export default function App() {
             analyzeMessage={activeItem.statusMessage}
             aiJustUpdated={activeItem.status === 'done'}
             onResetAdjustments={handleResetAdjustments}
-            onOpenAiOutpaint={() => setActiveTab('ai')}
+            onOpenAiOutpaint={() => {
+              setAiInitialSubTab('scene');
+              setActiveTab('ai');
+            }}
             onOpenZoomModal={() => setIsZoomModalOpen(true)}
+            onOpenImageTranslator={() => handleOpenImageTranslator()}
+            autoTranslateBatch={autoTranslateBatch}
+            onToggleAutoTranslateBatch={setAutoTranslateBatch}
           />
           <CanvasStage
             config={config}
@@ -740,6 +901,7 @@ export default function App() {
             isZoomOpen={isZoomModalOpen}
             onOpenZoom={() => setIsZoomModalOpen(true)}
             onCloseZoom={() => setIsZoomModalOpen(false)}
+            onOpenImageTranslator={handleOpenImageTranslator}
           />
         </div>
       )}
@@ -747,9 +909,16 @@ export default function App() {
       {activeTab === 'ai' && (
         <AiImageStudio
           currentStudioImageUrl={config.sourceImageUrl}
+          config={config}
+          batchItems={batchItems}
+          activeItemId={activeItem.id}
+          onSelectBatchItem={setActiveItemId}
+          onUpdateConfig={updateConfig}
           history={aiHistory}
           onAddHistory={(item) => setAiHistory((prev) => [item, ...prev].slice(0, 12))}
           onApplyToBrandStudio={handleApplyAiToStudio}
+          onApplyLocalizedToStudioAndChannels={handleApplyLocalizedToStudioAndChannels}
+          initialSubTab={aiInitialSubTab}
         />
       )}
 
@@ -765,6 +934,7 @@ export default function App() {
             updateConfig(patch);
             setActiveTab('studio');
           }}
+          onOpenImageTranslator={handleOpenImageTranslator}
         />
       )}
 
@@ -775,6 +945,10 @@ export default function App() {
           onLoadDesign={(loaded) => {
             updateConfig({ ...DEFAULT_STUDIO_CONFIG, ...loaded });
             setActiveTab('studio');
+          }}
+          onOpenInTranslator={(loaded) => {
+            updateConfig({ ...DEFAULT_STUDIO_CONFIG, ...loaded });
+            handleOpenImageTranslator();
           }}
           onDeleteDesign={(id) =>
             setSavedDesigns((prev) => prev.filter((item) => item.id !== id))

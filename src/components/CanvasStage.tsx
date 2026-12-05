@@ -12,6 +12,7 @@ import {
   Expand,
   Loader2,
   ZoomIn,
+  Languages,
 } from 'lucide-react';
 import { getExportDimensions } from '../constants/vutech';
 import type { BatchProductItem, ExportFormat, StudioConfig } from '../types/studio';
@@ -39,6 +40,7 @@ interface CanvasStageProps {
   isZoomOpen: boolean;
   onOpenZoom: () => void;
   onCloseZoom: () => void;
+  onOpenImageTranslator?: () => void;
 }
 
 export function CanvasStage({
@@ -62,6 +64,7 @@ export function CanvasStage({
   isZoomOpen,
   onOpenZoom,
   onCloseZoom,
+  onOpenImageTranslator,
 }: CanvasStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
@@ -177,6 +180,46 @@ export function CanvasStage({
             <Eye className="w-3.5 h-3.5" />
             <span>{showOriginal ? 'Đang xem ảnh gốc' : 'So sánh ảnh gốc'}</span>
           </button>
+
+          {onOpenImageTranslator && (
+            <button
+              type="button"
+              onClick={onOpenImageTranslator}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md border border-[#0052B4]/30 bg-[#0052B4]/8 text-[#0052B4] hover:bg-[#0052B4]/15 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Languages className="w-3.5 h-3.5" />
+              <span>AI Dịch &amp; Việt hóa ảnh</span>
+            </button>
+          )}
+
+          {config.localizedImageUrl && config.originalUntranslatedImageUrl && (
+            <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeConfig({ sourceImageUrl: config.originalUntranslatedImageUrl })
+                }
+                className={`px-2 py-1 rounded font-semibold cursor-pointer ${
+                  config.sourceImageUrl === config.originalUntranslatedImageUrl
+                    ? 'bg-white text-[#0052B4] shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                Ảnh gốc
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeConfig({ sourceImageUrl: config.localizedImageUrl })}
+                className={`px-2 py-1 rounded font-semibold cursor-pointer ${
+                  config.sourceImageUrl === config.localizedImageUrl
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                Ảnh Việt hóa
+              </button>
+            </div>
+          )}
 
           {config.recommendedAspectRatio &&
             config.recommendedAspectRatio !== config.aspectRatio && (

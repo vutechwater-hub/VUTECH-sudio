@@ -819,6 +819,189 @@ Trả về DUY NHẤT một đối tượng JSON hợp lệ theo cấu trúc:
       }
     }
 
+    // 5B. AI Dịch & Việt Hóa Ảnh (AI Image Translation & Localization Engine 3.0): POST /api/gemini/image-translate
+    if (url.pathname === '/api/gemini/image-translate' && request.method === 'POST') {
+      try {
+        const body = (await request.json().catch(() => ({}))) as {
+          action?: 'detect-and-translate' | 'detect-cropped-region' | 'retranslate-text';
+          imageBase64?: string;
+          mimeType?: string;
+          productContext?: {
+            productName?: string;
+            brand?: string;
+            modelCode?: string;
+            category?: string;
+          };
+          items?: Array<{ id: string; originalText: string }>;
+          dictionaryHints?: string[];
+        };
+
+        const action = body.action || 'detect-and-translate';
+        const apiKey = getWorkerApiKey(env);
+        const candidateModels = getCandidateRecognitionModels(
+          undefined,
+          env.GEMINI_RECOGNITION_MODEL,
+        );
+
+        const productContext = body.productContext || {};
+        const contextText = [
+          productContext.productName ? `Sản phẩm: ${productContext.productName}` : '',
+          productContext.brand ? `Thương hiệu: ${productContext.brand}` : '',
+          productContext.modelCode ? `Model: ${productContext.modelCode}` : '',
+          productContext.category ? `Nhóm thiết bị xử lý nước: ${productContext.category}` : '',
+        ]
+          .filter(Boolean)
+          .join(' | ');
+
+        const dictHintText =
+          Array.isArray(body.dictionaryHints) && body.dictionaryHints.length > 0
+            ? `Từ điển thuật ngữ ngành xử lý nước VUTECH ưu tiên:\n${body.dictionaryHints.slice(0, 45).join('\n')}`
+            : '';
+
+        if (action === 'retranslate-text') {
+          const prompt = `Bạn là Chuyên gia Dịch thuật Kỹ thuật Ngành Xử lý Nước của CÔNG TY TNHH XNK VUTECH.
+Ngữ cảnh sản phẩm: ${contextText || 'Thiết bị & vật tư ngành xử lý nước'}
+${dictHintText}
+
+Hãy dịch chính xác các vùng văn bản tiếng Trung sang tiếng Việt chuyên ngành xử lý nước, BẢO TOÀN 100% mã model, thương hiệu, con số kỹ thuật và đơn vị đo (MPa, psi, GPD, m³/h, L/h, ppm, ", NPSM, OD).
+Danh sách cần dịch:
+${JSON.stringify(body.items ?? [], null, 2)}
+
+Trả về DUY NHẤT JSON hợp lệ:
+{
+  "translations": [
+    {
+      "id": "id của vùng",
+      "translatedText": "Bản dịch tiếng Việt chuẩn kỹ thuật",
+      "shortSuggestion": "Bản dịch ngắn gọn"
+    }
+  ]
+}`;
+          const { data, usedModel } = await callGeminiGenerateContentOnEdge({
+            apiKey,
+            candidateModels,
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+          });
+          const parsed = parseJsonFromModelText(extractTextFromGeminiRestResponse(data));
+          return jsonResponse({
+            translations: Array.isArray(parsed.translations) ? parsed.translations : [],
+            modelUsed: usedModel,
+          });
+        }
+
+        if (!body.imageBase64 || typeof body.imageBase64 !== 'string') {
+          return jsonResponse({ error: 'Thiếu dữ liệu ảnh Base64 để nhận diện vùng văn bản.' }, 400);
+        }
+
+        const cleanBase64 = body.imageBase64.includes(',')
+          ? body.imageBase64.split(',')[1]
+          : body.imageBase64;
+        const safeMime =
+          body.mimeType && body.mimeType.startsWith('image/') ? body.mimeType : 'image/jpeg';
+
+        if (action === 'detect-cropped-region') {
+          const cropPrompt = `Bạn là hệ thống OCR & Dịch thuật Kỹ thuật Ngành Xử lý Nước VUTECH (AI Image Translation Engine 3.0).
+Ngữ cảnh sản phẩm: ${contextText || 'Thiết bị xử lý nước VUTECH'}
+${dictHintText}
+
+Hãy đọc chính xác đoạn văn bản trong vùng ảnh cắt này và dịch sang tiếng Việt chuyên ngành xử lý nước. Bảo toàn nguyên vẹn mã Model, thương hiệu, số liệu kỹ thuật và đơn vị đo.
+Trả về DUY NHẤT một đối tượng JSON hợp lệ:
+{
+  "originalText": "Nội dung nguyên văn đọc được",
+  "detectedLanguage": "zh-Hans | zh-Hant | en | vi | numeric-tech | mixed",
+  "translatedText": "Bản dịch tiếng Việt chuẩn ngành xử lý nước",
+  "shortSuggestion": "Bản dịch rút gọn",
+  "protectionCategory": "none | brand-logo | model-sku | numeric-unit | qr-barcode | safety-legal | technical-symbol",
+  "confidence": 0.96
+}`;
+          const { data, usedModel } = await callGeminiGenerateContentOnEdge({
+            apiKey,
+            candidateModels,
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  { inlineData: { mimeType: safeMime, data: cleanBase64 } },
+                  { text: cropPrompt },
+                ],
+              },
+            ],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+          });
+          const parsed = parseJsonFromModelText(extractTextFromGeminiRestResponse(data));
+          return jsonResponse({ region: parsed, modelUsed: usedModel });
+        }
+
+        const fullDetectPrompt = `Bạn là Hệ thống AI Image Translation & Localization Engine 3.0 chuyên ngành vật tư và thiết bị xử lý nước của CÔNG TY TNHH XNK VUTECH.
+Ngữ cảnh sản phẩm: ${contextText || 'Thiết bị và vật tư xử lý nước'}
+${dictHintText}
+
+Nhiệm vụ:
+1. Quét toàn bộ bức ảnh và xác định TỪNG VÙNG VĂN BẢN ĐỘC LẬP (đặc biệt là toàn bộ các dòng chữ tiếng Trung giản thể/phồn thể trên bao bì, tem nhãn, bảng thông số kỹ thuật, chú thích bản vẽ kỹ thuật, tiêu đề).
+2. Tách từng dòng, từng ô trong bảng thông số hoặc từng nhãn chú thích thành một vùng độc lập kèm tọa độ khung bao chính xác \`box_2d: [ymin, xmin, ymax, xmax]\` theo thang chuẩn 0..1000.
+3. Dịch toàn bộ các vùng chứa tiếng Trung sang tiếng Việt theo đúng thuật ngữ chuyên ngành xử lý nước.
+4. TUYỆT ĐỐI BẢO TOÀN mã model (VD: F63B1, 64502(F65P1), MIN-230, 001×7), thương hiệu, số liệu kỹ thuật và đơn vị đo (MPa, psi, GPD, m³/h, L/h, eq/L, ppm, ", NPSM, OD).
+
+Trả về DUY NHẤT một đối tượng JSON hợp lệ:
+{
+  "hasChineseText": true,
+  "regions": [
+    {
+      "originalText": "产品型号: 64502(F65P1)",
+      "detectedLanguage": "zh-Hans",
+      "translatedText": "Model sản phẩm: 64502(F65P1)",
+      "shortSuggestion": "Model: 64502(F65P1)",
+      "box_2d": [120, 480, 165, 890],
+      "rotation": 0,
+      "direction": "horizontal",
+      "textColor": "#FFFFFF",
+      "backgroundColor": "#D96B27",
+      "backgroundMode": "solid",
+      "protectionCategory": "none",
+      "isTableCell": true,
+      "tableRow": 1,
+      "tableCol": 1,
+      "technicalValue": "64502(F65P1)",
+      "unit": "",
+      "confidence": 0.97
+    }
+  ]
+}`;
+
+        const { data, usedModel } = await callGeminiGenerateContentOnEdge({
+          apiKey,
+          candidateModels,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { inlineData: { mimeType: safeMime, data: cleanBase64 } },
+                { text: fullDetectPrompt },
+              ],
+            },
+          ],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+        });
+        const parsed = parseJsonFromModelText(extractTextFromGeminiRestResponse(data));
+        return jsonResponse({
+          hasChineseText: Boolean(parsed.hasChineseText),
+          regions: Array.isArray(parsed.regions) ? parsed.regions : [],
+          modelUsed: usedModel,
+        });
+      } catch (err) {
+        const classified = classifyGeminiWorkerError(err);
+        return jsonResponse(
+          {
+            error: `${classified.title}: ${classified.detailMessage}`,
+            code: classified.errorCode,
+            apiError: classified,
+          },
+          classified.httpStatus,
+        );
+      }
+    }
+
     // 6. Phục vụ file tĩnh React SPA (dist/) từ Cloudflare Workers Assets Binding
     if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
       const assetRes = await env.ASSETS.fetch(request);

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Wand2,
   Upload,
@@ -7,20 +7,37 @@ import {
   AlertCircle,
   Loader2,
   ImagePlus,
+  Languages,
 } from 'lucide-react';
 import { AI_PROMPT_RECIPES, ASPECT_RATIOS, RESOLUTIONS } from '../constants/vutech';
 import type {
   AiGeneratedItem,
   AiModelOption,
   AspectRatioOption,
+  BatchProductItem,
   ResolutionOption,
+  StudioConfig,
 } from '../types/studio';
+import type { MultiChannelLocalizationApplyConfig } from '../types/imageTranslation';
+import { ImageTranslationEditor } from './ImageTranslationEditor';
 
 interface AiImageStudioProps {
   currentStudioImageUrl: string;
+  config: StudioConfig;
+  batchItems: BatchProductItem[];
+  activeItemId: string;
+  onSelectBatchItem: (id: string) => void;
+  onUpdateConfig: (patch: Partial<StudioConfig>) => void;
+  initialSubTab?: 'translate' | 'scene';
   history: AiGeneratedItem[];
   onAddHistory: (item: AiGeneratedItem) => void;
   onApplyToBrandStudio: (imageDataUrl: string, label: string) => void;
+  onApplyLocalizedToStudioAndChannels: (params: {
+    localizedImageUrl: string;
+    originalImageUrl: string;
+    applyConfig: MultiChannelLocalizationApplyConfig;
+    navigateToTab?: 'studio' | 'channels';
+  }) => void;
 }
 
 async function imageUrlToBase64(url: string): Promise<{ base64: string; mimeType: string }> {
@@ -47,10 +64,18 @@ async function imageUrlToBase64(url: string): Promise<{ base64: string; mimeType
 
 export function AiImageStudio({
   currentStudioImageUrl,
+  config,
+  batchItems,
+  activeItemId,
+  onSelectBatchItem,
+  onUpdateConfig,
+  initialSubTab = 'translate',
   history,
   onAddHistory,
   onApplyToBrandStudio,
+  onApplyLocalizedToStudioAndChannels,
 }: AiImageStudioProps) {
+  const [activeAiModule, setActiveAiModule] = useState<'translate' | 'scene'>(initialSubTab);
   const [mode, setMode] = useState<'edit' | 'generate'>('edit');
   const [model, setModel] = useState<AiModelOption>('gemini-nano-banana-2.1');
   const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('1:1');
@@ -61,6 +86,14 @@ export function AiImageStudio({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeResult, setActiveResult] = useState<AiGeneratedItem | null>(history[0] ?? null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setActiveAiModule(initialSubTab);
+  }, [initialSubTab]);
+
+  useEffect(() => {
+    setSourcePreviewUrl(currentStudioImageUrl);
+  }, [currentStudioImageUrl]);
 
   const handleUploadSource = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -150,21 +183,57 @@ export function AiImageStudio({
   );
 
   return (
-    <div className="max-w-[1380px] mx-auto px-6 py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
+    <div className="max-w-[1440px] mx-auto px-6 py-7 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="space-y-1.5">
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
-            Tạo & Chỉnh Sửa Ảnh Sản Phẩm Bằng AI
+            Tạo &amp; Sửa AI – Dịch Thuật Việt Hóa Ảnh &amp; Studio Bối Cảnh
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Thay nền studio, dựng bối cảnh lắp đặt thực tế hoặc tạo ảnh thiết bị lọc nước sắc nét từ 1K đến 4K, sau đó đưa sang Studio để gắn logo chính thức VUTECH.
+          <p className="text-sm text-slate-600">
+            Chuyên mục tích hợp <strong>AI Dịch &amp; Việt hóa ảnh (AI Image Translation &amp; Localization Engine 3.0)</strong> không phá hủy ảnh gốc và bộ dựng bối cảnh thương mại 1K–4K.
           </p>
         </div>
-        <div className="text-xs text-slate-500 font-mono tabular-nums">
-          Model hỗ trợ: gemini-nano-banana-2.1 · gemini-3-pro-image
+
+        {/* Sub-module Switcher inside "Tạo & Sửa AI" */}
+        <div className="inline-flex items-center p-1 bg-slate-200/75 rounded-xl border border-slate-300/70">
+          <button
+            type="button"
+            onClick={() => setActiveAiModule('translate')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              activeAiModule === 'translate'
+                ? 'bg-[#0052B4] text-white shadow-xs'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <Languages className="w-4 h-4" />
+            <span>AI Dịch &amp; Việt hóa ảnh (Engine 3.0)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveAiModule('scene')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              activeAiModule === 'scene'
+                ? 'bg-[#0052B4] text-white shadow-xs'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <Wand2 className="w-4 h-4" />
+            <span>Tạo &amp; Chỉnh sửa bối cảnh AI (1K–4K)</span>
+          </button>
         </div>
       </div>
 
+      {activeAiModule === 'translate' ? (
+        <ImageTranslationEditor
+          config={config}
+          batchItems={batchItems}
+          activeItemId={activeItemId}
+          onSelectBatchItem={onSelectBatchItem}
+          onUpdateConfig={onUpdateConfig}
+          onApplyLocalizedToStudioAndChannels={onApplyLocalizedToStudioAndChannels}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Control Form */}
         <form
@@ -494,6 +563,7 @@ export function AiImageStudio({
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

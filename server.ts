@@ -998,6 +998,236 @@ Hãy trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm v
     }
   });
 
+  // ============================================================================
+  // AI IMAGE TRANSLATION & LOCALIZATION ENGINE 3.0 ENDPOINT
+  // POST /api/gemini/image-translate
+  // Supports:
+  // 1) 'detect-and-translate': Full image Chinese/technical text region detection with bounding boxes + domain translation
+  // 2) 'detect-cropped-region': Single cropped region OCR & translation (cost-saving)
+  // 3) 'retranslate-text': Text-only re-translation with water treatment context (zero image tokens)
+  // ============================================================================
+  app.post('/api/gemini/image-translate', async (req, res) => {
+    try {
+      const {
+        action = 'detect-and-translate',
+        imageBase64,
+        mimeType = 'image/jpeg',
+        productContext = {},
+        items = [],
+        dictionaryHints = [],
+      } = req.body ?? {};
+
+      const ai = getAiClient();
+      const candidateModels = getRecognitionFallbackOrder('gemini-4-hydrogen');
+
+      const contextText = [
+        productContext.productName ? `Sản phẩm: ${productContext.productName}` : '',
+        productContext.brand ? `Thương hiệu: ${productContext.brand}` : '',
+        productContext.modelCode ? `Model: ${productContext.modelCode}` : '',
+        productContext.category ? `Nhóm thiết bị xử lý nước: ${productContext.category}` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      const dictHintText =
+        Array.isArray(dictionaryHints) && dictionaryHints.length > 0
+          ? `Từ điển thuật ngữ ngành xử lý nước VUTECH ưu tiên:\n${dictionaryHints.slice(0, 45).join('\n')}`
+          : '';
+
+      if (action === 'retranslate-text') {
+        const prompt = `Bạn là Chuyên gia Dịch thuật Kỹ thuật Ngành Xử lý Nước của CÔNG TY TNHH XNK VUTECH.
+Ngữ cảnh sản phẩm: ${contextText || 'Thiết bị & vật tư ngành xử lý nước công nghiệp/dân dụng'}
+${dictHintText}
+
+Quy tắc bắt buộc:
+1. Dịch chính xác thuật ngữ tiếng Trung giản thể/phồn thể sang tiếng Việt chuyên ngành xử lý nước (Màng lọc RO, Màng siêu lọc UF, Hạt nhựa trao đổi ion, Van điều khiển tự động, Rửa ngược, Rửa xuôi, Hoàn nguyên, Hút nước muối, Cổng nước vào/ra/xả thải...).
+2. TUYỆT ĐỐI BẢO TOÀN 100% mã model (VD: F63B1, 64502(F65P1), MIN-230, 001×7), tên thương hiệu, con số kỹ thuật và đơn vị đo (MPa, psi, GPD, m³/h, L/h, ppm, µS/cm, ", NPSM, OD). Ví dụ: "工作压力：0.15–0.6 MPa" -> "Áp suất làm việc: 0.15–0.6 MPa".
+3. Cung cấp thêm "shortSuggestion" (bản dịch rút gọn súc tích) để vừa khung hình hẹp.
+
+Danh sách vùng văn bản cần dịch:
+${JSON.stringify(items, null, 2)}
+
+Trả về DUY NHẤT JSON hợp lệ theo định dạng:
+{
+  "translations": [
+    {
+      "id": "id của vùng",
+      "translatedText": "Bản dịch tiếng Việt chuẩn kỹ thuật",
+      "shortSuggestion": "Bản dịch ngắn gọn"
+    }
+  ]
+}`;
+
+        let lastError: unknown = null;
+        for (const modelName of candidateModels) {
+          try {
+            const response = await ai.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config: { responseMimeType: 'application/json' },
+            });
+            const rawText = (response.text ?? '{}').trim();
+            const firstBrace = rawText.indexOf('{');
+            const lastBrace = rawText.lastIndexOf('}');
+            const parsed = JSON.parse(
+              firstBrace >= 0 && lastBrace > firstBrace
+                ? rawText.slice(firstBrace, lastBrace + 1)
+                : rawText
+            );
+            res.json({ translations: parsed.translations ?? [], modelUsed: modelName });
+            return;
+          } catch (err) {
+            lastError = err;
+          }
+        }
+        throw lastError || new Error('Không thể dịch lại văn bản lúc này.');
+      }
+
+      if (!imageBase64 || typeof imageBase64 !== 'string') {
+        res.status(400).json({ error: 'Thiếu dữ liệu ảnh Base64 để nhận diện vùng văn bản.' });
+        return;
+      }
+
+      const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+      const safeMime = mimeType && mimeType.startsWith('image/') ? mimeType : 'image/jpeg';
+
+      if (action === 'detect-cropped-region') {
+        const cropPrompt = `Bạn là hệ thống OCR & Dịch thuật Kỹ thuật Ngành Xử lý Nước VUTECH (AI Image Translation Engine 3.0).
+Ngữ cảnh sản phẩm: ${contextText || 'Thiết bị xử lý nước VUTECH'}
+${dictHintText}
+
+Hãy đọc chính xác đoạn văn bản trong vùng ảnh cắt này (hỗ trợ tiếng Trung giản thể, phồn thể, tiếng Anh, chữ số, ký hiệu kỹ thuật) và dịch sang tiếng Việt chuyên ngành xử lý nước.
+Bảo toàn nguyên vẹn mã Model, thương hiệu, số liệu kỹ thuật và đơn vị đo.
+
+Trả về DUY NHẤT một đối tượng JSON hợp lệ:
+{
+  "originalText": "Nội dung nguyên văn đọc được",
+  "detectedLanguage": "zh-Hans | zh-Hant | en | vi | numeric-tech | mixed",
+  "translatedText": "Bản dịch tiếng Việt chuẩn ngành xử lý nước",
+  "shortSuggestion": "Bản dịch rút gọn",
+  "protectionCategory": "none | brand-logo | model-sku | numeric-unit | qr-barcode | safety-legal | technical-symbol",
+  "confidence": 0.96
+}`;
+
+        let lastError: unknown = null;
+        for (const modelName of candidateModels) {
+          try {
+            const response = await ai.models.generateContent({
+              model: modelName,
+              contents: {
+                parts: [
+                  { inlineData: { mimeType: safeMime, data: cleanBase64 } },
+                  { text: cropPrompt },
+                ],
+              },
+              config: { responseMimeType: 'application/json' },
+            });
+            const rawText = (response.text ?? '{}').trim();
+            const firstBrace = rawText.indexOf('{');
+            const lastBrace = rawText.lastIndexOf('}');
+            const parsed = JSON.parse(
+              firstBrace >= 0 && lastBrace > firstBrace
+                ? rawText.slice(firstBrace, lastBrace + 1)
+                : rawText
+            );
+            res.json({ region: parsed, modelUsed: modelName });
+            return;
+          } catch (err) {
+            lastError = err;
+          }
+        }
+        throw lastError || new Error('Không thể nhận diện vùng ảnh đã chọn.');
+      }
+
+      // Default action: 'detect-and-translate'
+      const fullDetectPrompt = `Bạn là Hệ thống AI Image Translation & Localization Engine 3.0 chuyên ngành vật tư và thiết bị xử lý nước của CÔNG TY TNHH XNK VUTECH.
+Ngữ cảnh sản phẩm: ${contextText || 'Thiết bị và vật tư xử lý nước'}
+${dictHintText}
+
+Nhiệm vụ:
+1. Quét toàn bộ bức ảnh và xác định TỪNG VÙNG VĂN BẢN ĐỘC LẬP (đặc biệt là toàn bộ các dòng chữ tiếng Trung giản thể/phồn thể trên bao bì, tem nhãn, bảng thông số kỹ thuật, chú thích bản vẽ kỹ thuật, tiêu đề và logo thương hiệu).
+2. Không gộp toàn bộ ảnh thành một đoạn văn duy nhất. Tách từng dòng, từng ô trong bảng thông số hoặc từng nhãn chú thích thành một vùng độc lập kèm tọa độ khung bao chính xác \`box_2d: [ymin, xmin, ymax, xmax]\` theo thang chuẩn 0..1000.
+3. Dịch toàn bộ các vùng chứa tiếng Trung sang tiếng Việt theo đúng thuật ngữ chuyên ngành xử lý nước.
+4. QUY TẮC BẢO TOÀN THÔNG TIN KỸ THUẬT:
+   - Tuyệt đối KHÔNG thay đổi thương hiệu, logo nhà sản xuất, mã model (VD: F63B1, 64502(F65P1), MIN-230, 001×7(C100)), mã SKU, số serial, số liệu kỹ thuật và đơn vị đo (MPa, psi, GPD, m³/h, L/h, eq/L, ppm, ", NPSM, OD).
+   - Nếu vùng chỉ là Logo thương hiệu bằng chữ Trung (VD: 润新 RUNXIN) hoặc tem chứng nhận pháp lý, đặt \`protectionCategory\` là \`"brand-logo"\` hoặc \`"safety-legal"\`.
+   - Nếu vùng chỉ chứa mã model hoặc số liệu/đơn vị thuần túy không cần dịch, đặt \`protectionCategory\` là \`"model-sku"\` hoặc \`"numeric-unit"\`.
+   - Nếu vùng nằm trong bảng thông số kỹ thuật, ghi rõ \`isTableCell: true\`, \`tableRow\` (1, 2, 3...), \`tableCol\` (1, 2...), \`technicalValue\` và \`unit\`.
+5. Xác định loại nền bên dưới từng vùng chữ (\`backgroundMode\`):
+   - \`"solid"\`: Nền trắng hoặc nền màu phẳng đồng nhất.
+   - \`"gradient"\`: Nền chuyển màu.
+   - \`"complex-inpaint"\`: Nền có họa tiết phức tạp.
+   - \`"product-surface"\`: Chữ in/dập trực tiếp trên thân thiết bị/bao bì sản phẩm.
+   - \`"technical-drawing"\`: Chữ nằm trên bản vẽ kỹ thuật có đường kích thước/mũi tên.
+
+Trả về DUY NHẤT một đối tượng JSON hợp lệ theo cấu trúc sau:
+{
+  "hasChineseText": true,
+  "regions": [
+    {
+      "originalText": "产品型号: 64502(F65P1)",
+      "detectedLanguage": "zh-Hans",
+      "translatedText": "Model sản phẩm: 64502(F65P1)",
+      "shortSuggestion": "Model: 64502(F65P1)",
+      "box_2d": [120, 480, 165, 890],
+      "rotation": 0,
+      "direction": "horizontal",
+      "textColor": "#FFFFFF",
+      "backgroundColor": "#D96B27",
+      "backgroundMode": "solid",
+      "protectionCategory": "none",
+      "isTableCell": true,
+      "tableRow": 1,
+      "tableCol": 1,
+      "technicalValue": "64502(F65P1)",
+      "unit": "",
+      "confidence": 0.97
+    }
+  ]
+}`;
+
+      let lastError: unknown = null;
+      for (const modelName of candidateModels) {
+        try {
+          const response = await ai.models.generateContent({
+            model: modelName,
+            contents: {
+              parts: [
+                { inlineData: { mimeType: safeMime, data: cleanBase64 } },
+                { text: fullDetectPrompt },
+              ],
+            },
+            config: { responseMimeType: 'application/json' },
+          });
+          const rawText = (response.text ?? '{}').trim();
+          const firstBrace = rawText.indexOf('{');
+          const lastBrace = rawText.lastIndexOf('}');
+          const parsed = JSON.parse(
+            firstBrace >= 0 && lastBrace > firstBrace
+              ? rawText.slice(firstBrace, lastBrace + 1)
+              : rawText
+          );
+          res.json({
+            hasChineseText: Boolean(parsed.hasChineseText),
+            regions: Array.isArray(parsed.regions) ? parsed.regions : [],
+            modelUsed: modelName,
+          });
+          return;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError || new Error('Không thể nhận diện văn bản trên ảnh lúc này.');
+    } catch (err) {
+      const classified = classifyGeminiErrorV2(err);
+      res.status(classified.httpStatus).json({
+        error: `${classified.title}: ${classified.detailMessage}`,
+        code: classified.errorCode,
+        apiError: classified,
+      });
+    }
+  });
+
   // Serve Vite middleware in development or static dist in production
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

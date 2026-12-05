@@ -12,6 +12,7 @@ import {
   Loader2,
   Check,
   ZoomIn,
+  Languages,
 } from 'lucide-react';
 import {
   ASPECT_RATIOS,
@@ -23,6 +24,7 @@ import {
   TEMPLATES,
   VUTECH_LOGOS,
 } from '../constants/vutech';
+import { containsChineseCharacters } from '../constants/waterTreatmentTranslationDictionary';
 import type {
   BackdropPreset,
   BatchProductItem,
@@ -65,6 +67,9 @@ interface StudioSidebarProps {
   onResetAdjustments: () => void;
   onOpenAiOutpaint: () => void;
   onOpenZoomModal: () => void;
+  onOpenImageTranslator?: (action?: 'translate-all' | 'select-regions' | 'extract-only') => void;
+  autoTranslateBatch?: boolean;
+  onToggleAutoTranslateBatch?: (enabled: boolean) => void;
 }
 
 type InspectorTab = 'source' | 'format' | 'info' | 'brand';
@@ -96,6 +101,9 @@ export function StudioSidebar({
   onResetAdjustments,
   onOpenAiOutpaint,
   onOpenZoomModal,
+  onOpenImageTranslator,
+  autoTranslateBatch = false,
+  onToggleAutoTranslateBatch,
 }: StudioSidebarProps) {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('source');
   const [selectedRulePlatform, setSelectedRulePlatform] = useState<PlatformKey>('shopee');
@@ -390,6 +398,136 @@ export function StudioSidebar({
                   {analyzeMessage}
                 </p>
               )}
+
+              {/* Quick Access: AI Dịch & Việt hóa ảnh (Engine 3.0) in Tab Ảnh gốc */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenImageTranslator?.('translate-all')}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-bold text-white bg-[#072A5E] hover:bg-[#0052B4] rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Languages className="w-3.5 h-3.5 shrink-0 text-[#38BDF8]" />
+                    <span>AI Dịch &amp; Việt hóa ảnh (Engine 3.0)</span>
+                  </button>
+                </div>
+
+                {/* Switcher between Original vs Localized Image if both exist */}
+                {config.localizedImageUrl && config.originalUntranslatedImageUrl && (
+                  <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      Phiên bản ảnh đang dùng:
+                    </span>
+                    <div className="inline-flex rounded-md bg-slate-200/80 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChange({ sourceImageUrl: config.originalUntranslatedImageUrl })
+                        }
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded transition-colors cursor-pointer ${
+                          config.sourceImageUrl === config.originalUntranslatedImageUrl
+                            ? 'bg-white text-[#0052B4] shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Ảnh gốc
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onChange({ sourceImageUrl: config.localizedImageUrl })}
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded transition-colors cursor-pointer ${
+                          config.sourceImageUrl === config.localizedImageUrl
+                            ? 'bg-white text-emerald-700 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Ảnh Việt hóa
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Non-Destructive Chinese Text Detection Notification Banner (Mục II) */}
+                {(config.chineseDetectionState?.detected ||
+                  containsChineseCharacters(
+                    (config.recognitionRecord?.visibleText || []).join(' ')
+                  )) &&
+                  !config.chineseDetectionState?.promptDismissed && (
+                    <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-300 space-y-2.5">
+                      <div className="flex items-start gap-2">
+                        <Languages className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="text-xs font-bold text-slate-900 leading-snug">
+                            Phát hiện nội dung tiếng Trung Quốc. Bạn có muốn Việt hóa hình ảnh này không?
+                          </p>
+                          <p className="text-[11px] text-slate-600 leading-relaxed">
+                            Chế độ chỉnh sửa không phá hủy ảnh gốc (Non-Destructive 7-Layer): chỉ thay chữ tiếng Trung bằng tiếng Việt tại đúng vị trí, giữ nguyên 100% sản phẩm gốc.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onOpenImageTranslator?.('translate-all')}
+                          className="py-1.5 px-2.5 text-[11px] font-bold text-white bg-[#0052B4] hover:bg-[#072A5E] rounded-md transition-colors cursor-pointer"
+                        >
+                          Dịch toàn bộ ảnh
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenImageTranslator?.('select-regions')}
+                          className="py-1.5 px-2.5 text-[11px] font-semibold text-[#0052B4] bg-white hover:bg-[#0052B4]/8 border border-[#0052B4]/30 rounded-md transition-colors cursor-pointer"
+                        >
+                          Chọn vùng cần dịch
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChange({
+                              chineseDetectionState: {
+                                detected: true,
+                                sampleTexts: config.chineseDetectionState?.sampleTexts ?? [],
+                                promptDismissed: true,
+                              },
+                            });
+                            setInspectorTab('info');
+                          }}
+                          className="py-1.5 px-2.5 text-[11px] font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition-colors cursor-pointer"
+                        >
+                          Chỉ trích xuất nội dung
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChange({
+                              chineseDetectionState: {
+                                detected: true,
+                                sampleTexts: config.chineseDetectionState?.sampleTexts ?? [],
+                                promptDismissed: true,
+                              },
+                            })
+                          }
+                          className="py-1.5 px-2.5 text-[11px] font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition-colors cursor-pointer"
+                        >
+                          Bỏ qua (Giữ ảnh gốc)
+                        </button>
+                      </div>
+
+                      <label className="flex items-center gap-2 pt-1 border-t border-amber-200/80 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={autoTranslateBatch}
+                          onChange={(e) => onToggleAutoTranslateBatch?.(e.target.checked)}
+                          className="h-3.5 w-3.5 rounded border-amber-400 text-[#0052B4] focus:ring-[#0052B4]"
+                        />
+                        <span className="text-[11px] font-medium text-slate-800">
+                          Tự động dịch các ảnh tiếp theo trong đợt hiện tại
+                        </span>
+                      </label>
+                    </div>
+                  )}
+              </div>
             </section>
 
             <hr className="border-slate-200" />
@@ -917,6 +1055,26 @@ export function StudioSidebar({
 
         {inspectorTab === 'info' && (
           <>
+            {/* Quick Access: AI Dịch & Việt hóa ảnh in Tab Thông tin */}
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">
+                  Việt hóa tem nhãn &amp; bảng thông số tiếng Trung
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Dịch trực tiếp trên ảnh gốc theo 7 lớp không phá hủy
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenImageTranslator?.('translate-all')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#072A5E] hover:bg-[#0052B4] rounded-lg shrink-0 cursor-pointer"
+              >
+                <Languages className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <span>AI Dịch &amp; Việt hóa</span>
+              </button>
+            </div>
+
             {/* MỤC XIII: GIAO DIỆN KIỂM TRA VÀ XÁC NHẬN DỮ LIỆU "KẾT QUẢ NHẬN DIỆN AI 2.0" */}
             <SmartRecognitionPanel
               config={config}

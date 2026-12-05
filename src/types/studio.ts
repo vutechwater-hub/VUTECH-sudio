@@ -116,6 +116,17 @@ export interface StudioConfig {
   };
   /** Auto-generated 7 multi-channel product names */
   channelNames?: MultiChannelProductNames;
+  /** Layer 01: Immutable Original Image URL (never overwritten when localized image is applied) */
+  originalUntranslatedImageUrl?: string;
+  /** Layer 07: Localized Vietnamese Composite Image URL */
+  localizedImageUrl?: string;
+  /** State of automatic Chinese text detection prompt (Section II) */
+  chineseDetectionState?: {
+    detected: boolean;
+    sampleTexts: string[];
+    promptDismissed: boolean;
+    decision?: 'translate-all' | 'select-regions' | 'extract-only' | 'skip';
+  };
 }
 
 export interface SampleProduct {

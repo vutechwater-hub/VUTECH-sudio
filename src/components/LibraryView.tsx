@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2, FolderOpen, Download, Search, Bookmark } from 'lucide-react';
+import { Trash2, FolderOpen, Download, Search, Bookmark, Languages } from 'lucide-react';
 import type { ExportFormat, SavedDesign, StudioConfig } from '../types/studio';
 import { exportStudioImage } from '../utils/canvasRenderer';
 
@@ -7,6 +7,7 @@ interface LibraryViewProps {
   designs: SavedDesign[];
   exportFormat: ExportFormat;
   onLoadDesign: (config: StudioConfig) => void;
+  onOpenInTranslator?: (config: StudioConfig) => void;
   onDeleteDesign: (id: string) => void;
   onGoToStudio: () => void;
 }
@@ -15,6 +16,7 @@ export function LibraryView({
   designs,
   exportFormat,
   onLoadDesign,
+  onOpenInTranslator,
   onDeleteDesign,
   onGoToStudio,
 }: LibraryViewProps) {
@@ -127,6 +129,17 @@ export function LibraryView({
                     <FolderOpen className="w-3.5 h-3.5" />
                     <span>Mở chỉnh sửa</span>
                   </button>
+                  {onOpenInTranslator && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenInTranslator(item.config)}
+                      title="AI Dịch & Việt hóa ảnh"
+                      className="inline-flex items-center gap-1 py-2 px-2.5 text-xs font-semibold text-[#0052B4] bg-[#0052B4]/8 hover:bg-[#0052B4]/15 border border-[#0052B4]/25 rounded-lg cursor-pointer"
+                    >
+                      <Languages className="w-3.5 h-3.5" />
+                      <span>Việt hóa</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleReExport(item)}
